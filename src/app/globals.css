@@ -2952,13 +2952,47 @@ ul {
   border-bottom: 2px solid var(--ink);
 }
 
+.filter-tab {
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink-muted);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-weight: 650;
+}
+
+.filter-tab:hover {
+  border-color: var(--ink);
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+
 .filter-tab--active {
-  color: var(--accent-strong);
+  border-color: var(--ink);
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 2px 2px 0 var(--ink);
 }
 
 .filter-tab__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
   border: 1.5px solid var(--ink);
+  border-radius: 999px;
   background: var(--accent-soft);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 1;
+}
+
+.filter-tab--active .filter-tab__count {
+  background: var(--marigold);
   color: var(--ink);
 }
 
@@ -3082,9 +3116,24 @@ ul {
 }
 
 .calendar-day--today .calendar-day__number {
+  display: inline-grid;
+  place-items: center;
+  align-self: flex-start;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
   background: var(--accent);
   color: #ffffff;
-  border-radius: 6px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.calendar-day__number {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .calendar-day--selected {
