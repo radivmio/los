@@ -27,6 +27,21 @@ The rubric's two guardrails are surfaced in the UI:
 - An **overall average** is shown for reference only — role fit is driven by the two
   composites, not a single sum.
 
+## Feature 2 — Tasks Inbox
+
+A lightweight inbox for capturing tasks before sorting them. Every task requires:
+
+- **Title** — what needs doing (up to 160 characters)
+- **Tags** — one or more comma-separated tags (normalized to lowercase, up to 8 tags of 24
+  characters)
+- **Time needed** — whole minutes from 1 to 1440
+- **Energy needed** — `low`, `medium`, or `high`
+- **Due date** — a real calendar date in `YYYY-MM-DD` form
+
+Tasks are sorted by soonest due date (then oldest created first), can be searched by title
+or tag, and removed once handled. There is no scheduling, project, or completion workflow
+yet — this is only the inbox.
+
 ### Using the app
 
 ```bash
@@ -41,6 +56,8 @@ Open http://localhost:3000.
   and notes, and watch the live preview of the suggested role. Once all 10 metrics are
   scored, every change saves automatically after a short pause (no Save button); the
   evaluation can still be cleared.
+- `/tasks` — task inbox: capture a task with title, tags, time needed, energy needed, and
+  due date; search or filter, and remove tasks.
 
 ### API
 
@@ -53,6 +70,11 @@ Open http://localhost:3000.
 | `DELETE` | `/api/people/:id` | Remove a person and their evaluation |
 | `PUT` | `/api/people/:id/evaluation` | Save `{ scores, bestSkill?, notes? }` |
 | `DELETE` | `/api/people/:id/evaluation` | Clear the evaluation |
+| `GET` | `/api/tasks` | List tasks (sorted by due date) |
+| `POST` | `/api/tasks` | Create a task `{ title, tags, timeMinutes, energy, dueDate }` |
+| `GET` | `/api/tasks/:id` | Fetch one task |
+| `PATCH` | `/api/tasks/:id` | Update a task |
+| `DELETE` | `/api/tasks/:id` | Remove a task |
 
 Validation failures return `400` with `{ error: { code, message, fields } }`; unknown ids
 return `404` with `{ error: { code: "NOT_FOUND", message } }`.
@@ -92,15 +114,36 @@ Collection: **`people`** — one document per person, document id = person id (U
 transactions. Server route handlers use the Firestore repository directly; malformed
 documents fail loudly (`StoreError` → `500`) instead of rendering broken scores.
 
+Collection: **`tasks`** — one document per task, document id = task id (UUID).
+
+```json
+{
+  "title": "Call the bank",
+  "tags": ["admin", "phone"],
+  "timeMinutes": 30,
+  "energy": "medium",
+  "dueDate": "2026-12-20",
+  "createdAt": "2026-12-17T09:00:00.000Z",
+  "updatedAt": "2026-12-17T09:00:00.000Z"
+}
+```
+
+Updates and deletes for tasks also run inside Firestore transactions, and malformed task
+documents fail loudly with `StoreError` → `500`.
+
 ### Rules
 
-`firestore.rules` opens only the `people` collection (single-user project, no Auth):
+`firestore.rules` opens the `people` and `tasks` collections (single-user project, no
+Auth), while leaving every other path denied:
 
 ```
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /people/{personId} {
+      allow read, write: if true;
+    }
+    match /tasks/{taskId} {
       allow read, write: if true;
     }
   }
@@ -114,8 +157,8 @@ Firebase CLI from the repo root:
 firebase deploy --only firestore:rules --project los4-99971
 ```
 
-Anyone with the app URL can read and write `people` until stronger rules (e.g. App Check or
-Auth) are added.
+Anyone with the app URL can read and write `people` and `tasks` until stronger rules (e.g.
+App Check or Auth) are added.
 
 ## Project layout
 
@@ -124,21 +167,29 @@ src/
   app/
     page.tsx                       People roster (server component)
     people/[id]/page.tsx           Person detail + evaluation (server component)
-    api/people/...                 Route handlers (REST)
-  components/                      Client UI (roster, detail, rubric form, assessment panel)
+    tasks/page.tsx                 Tasks inbox (server component)
+    api/people/...                 People route handlers (REST)
+    api/tasks/...                  Tasks route handlers (REST)
+  components/                      Client UI (roster, detail, rubric form, task inbox)
   lib/
     firebase/config.ts             Firebase web config (with env overrides)
     firebase/client.ts             App + Firestore singletons
-    domain/                        Pure rubric math, validation, error types
+    domain/                        Pure rubric math, task validation, error types
     data/people-repository.ts      PeopleRepository contract + StoreError
     data/firestore-people-repository.ts  Firestore implementation + document parsing
-    data/people-store.ts           Process-wide repository resolver
-    services/people-service.ts     Use cases over the repository
-    client/people-api.ts           Typed fetch wrapper for client components
+    data/people-store.ts           Process-wide people repository resolver
+    data/tasks-repository.ts       TaskRepository contract
+    data/firestore-tasks-repository.ts   Firestore implementation + document parsing
+    data/tasks-store.ts            Process-wide task repository resolver
+    services/people-service.ts     People use cases over the repository
+    services/tasks-service.ts      Task use cases over the repository
+    client/api-client.ts           Shared JSON fetch wrapper + ApiError
+    client/people-api.ts           Typed people fetch wrappers
+    client/tasks-api.ts            Typed task fetch wrappers
     http/api.ts                    JSON body parsing + error-to-response mapping
     format.ts                      Display formatting helpers
-  test/support/                    In-memory repository for tests
-firestore.rules                    Open rules for the people collection
+  test/support/                    In-memory repositories for tests
+firestore.rules                    Open rules for the people and tasks collections
 firebase.json                      Firestore rules/indexes config for the Firebase CLI
 ```
 
@@ -156,11 +207,13 @@ npm run test:watch # Vitest in watch mode
 
 ## Testing
 
-- `src/lib/domain/*.test.ts` — rubric math, thresholds, guardrails, validation.
-- `src/lib/data/firestore-people-repository.test.ts` — repository + document parsing against
+- `src/lib/domain/*.test.ts` — rubric math, thresholds, guardrails, and task validation.
+- `src/lib/data/firestore-*-repository.test.ts` — repositories + document parsing against
   a mocked Firestore SDK (fake in-memory documents).
-- `src/lib/services/people-service.test.ts` — use cases against an in-memory repository.
-- `src/app/api/people/api.test.ts` — route handlers (status codes, error envelopes).
-- `src/components/*.test.tsx` — roster add/search/validation and the full evaluation flow
-  (live preview, autosave, clear, bandwidth guardrail, edit, remove).
+- `src/lib/services/*-service.test.ts` — people and task use cases against in-memory
+  repositories.
+- `src/app/api/**/api.test.ts` — route handlers (status codes, error envelopes).
+- `src/components/*.test.tsx` — roster add/search/validation, the full evaluation flow
+  (live preview, autosave, clear, bandwidth guardrail, edit, remove), and the task inbox
+  (add, validation, search, remove).
 - `src/lib/format.test.ts`, `src/lib/firebase/config.test.ts` — formatting and config.

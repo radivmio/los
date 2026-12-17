@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     default: "LifeOS",
     template: "%s · LifeOS",
   },
-  description: "LifeOS — people, roles, and how your team works best.",
+  description: "LifeOS — people, roles, tasks, and how your work gets done.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

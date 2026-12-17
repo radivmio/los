@@ -14,9 +14,4 @@ export interface PeopleRepository {
   remove(id: string): Promise<boolean>;
 }
 
-export class StoreError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "StoreError";
-  }
-}
+export { StoreError } from "./store-error";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avatarTone, formatDate, formatScore, getInitials } from "./format";
+import { avatarTone, formatDate, formatDuration, formatScore, getInitials } from "./format";
 
 describe("getInitials", () => {
   it("uses the first and last word for multi-word names", () => {
@@ -33,6 +33,21 @@ describe("formatDate", () => {
 
   it("returns unparsable input unchanged", () => {
     expect(formatDate("not-a-date")).toBe("not-a-date");
+  });
+});
+
+describe("formatDuration", () => {
+  it("formats minutes, whole hours, and mixed durations", () => {
+    expect(formatDuration(0)).toBe("0m");
+    expect(formatDuration(45)).toBe("45m");
+    expect(formatDuration(60)).toBe("1h");
+    expect(formatDuration(90)).toBe("1h 30m");
+    expect(formatDuration(1440)).toBe("24h");
+  });
+
+  it("clamps invalid or negative input to zero", () => {
+    expect(formatDuration(-10)).toBe("0m");
+    expect(formatDuration(Number.NaN)).toBe("0m");
   });
 });
 

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 export function Sidebar() {
   const pathname = usePathname();
   const peopleActive = pathname === "/" || pathname.startsWith("/people");
+  const tasksActive = pathname === "/tasks" || pathname.startsWith("/tasks/");
 
   return (
     <aside className="sidebar">
@@ -45,6 +46,26 @@ export function Sidebar() {
             <path d="M15.4 5.2a3.2 3.2 0 0 1 0 5.6" />
           </svg>
           <span>People</span>
+        </Link>
+        <Link
+          href="/tasks"
+          className={`nav__item${tasksActive ? " nav__item--active" : ""}`}
+          aria-current={tasksActive ? "page" : undefined}
+        >
+          <svg
+            className="nav__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 13h4l1.6 2.2h4.8L16 13h4" />
+            <path d="M5.6 5h12.8L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5z" />
+          </svg>
+          <span>Tasks</span>
         </Link>
       </nav>
 

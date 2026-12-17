@@ -13,6 +13,19 @@ export function formatScore(value: number): string {
   return value.toFixed(1);
 }
 
+export function formatDuration(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0) {
+    return "0m";
+  }
+  const total = Math.round(minutes);
+  const hours = Math.floor(total / 60);
+  const remaining = total % 60;
+  if (hours === 0) {
+    return `${remaining}m`;
+  }
+  return remaining === 0 ? `${hours}h` : `${hours}h ${remaining}m`;
+}
+
 export function formatDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
