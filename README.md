@@ -38,7 +38,9 @@ Open http://localhost:3000.
 
 - `/` — roster: add a person (name + role), search/filter, see evaluation summaries.
 - `/people/[id]` — edit or remove a person, score the 10 metrics (1–5), record best skill
-  and notes, watch the live preview of the suggested role, save or clear the evaluation.
+  and notes, and watch the live preview of the suggested role. Once all 10 metrics are
+  scored, every change saves automatically after a short pause (no Save button); the
+  evaluation can still be cleared.
 
 ### API
 
@@ -160,5 +162,5 @@ npm run test:watch # Vitest in watch mode
 - `src/lib/services/people-service.test.ts` — use cases against an in-memory repository.
 - `src/app/api/people/api.test.ts` — route handlers (status codes, error envelopes).
 - `src/components/*.test.tsx` — roster add/search/validation and the full evaluation flow
-  (live preview, save, discard, clear, bandwidth guardrail, edit, remove).
+  (live preview, autosave, clear, bandwidth guardrail, edit, remove).
 - `src/lib/format.test.ts`, `src/lib/firebase/config.test.ts` — formatting and config.

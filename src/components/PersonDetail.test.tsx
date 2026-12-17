@@ -30,11 +30,38 @@ vi.mock("next/navigation", () => ({
 
 const fetchMock = vi.fn();
 
+const AUTOSAVE_TIMEOUT = { timeout: 3000 };
+
+function echoEvaluationResponse(init: RequestInit, updatedAt = "2026-01-13T10:00:00.000Z") {
+  const body = JSON.parse(String(init.body)) as {
+    scores: MetricScores;
+    bestSkill?: string;
+    notes?: string;
+  };
+  return Response.json({
+    person: makePerson({
+      evaluation: {
+        scores: body.scores,
+        bestSkill: body.bestSkill ?? "",
+        notes: body.notes ?? "",
+        updatedAt,
+      },
+      updatedAt,
+    }),
+  });
+}
+
 beforeEach(() => {
   fetchMock.mockReset();
   router.push.mockReset();
   router.refresh.mockReset();
   vi.stubGlobal("fetch", fetchMock);
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (init?.method === "PUT" && String(url).endsWith("/evaluation")) {
+      return echoEvaluationResponse(init);
+    }
+    throw new Error(`Unexpected fetch: ${init?.method ?? "GET"} ${String(url)}`);
+  });
 });
 
 const SCORES: MetricScores = {
@@ -100,26 +127,20 @@ describe("PersonDetail", () => {
     }
 
     expect(screen.getByText("0 of 10 metrics scored")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save evaluation" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /save|update|discard/i })).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Scores save automatically once all 10 metrics are selected."),
+    ).toBeInTheDocument();
 
     expect(screen.getByRole("heading", { name: "Not evaluated yet" })).toBeInTheDocument();
     expect(screen.getByText("average of metrics 1, 2, 3, 5, 8")).toBeInTheDocument();
     expect(screen.getByText("average of metrics 4, 6")).toBeInTheDocument();
     expect(screen.queryByText("Clear evaluation")).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("previews live, enables saving only at 10 scores, and saves the evaluation", async () => {
+  it("previews live once all 10 metrics are scored and saves automatically", async () => {
     const user = userEvent.setup();
-    const updated = makePerson({
-      evaluation: makeEvaluation({
-        bestSkill: "Pitching",
-        notes: "Stays calm under pressure.",
-        updatedAt: "2026-01-13T10:00:00.000Z",
-      }),
-      updatedAt: "2026-01-13T10:00:00.000Z",
-    });
-    fetchMock.mockResolvedValueOnce(Response.json({ person: updated }));
-
     render(<PersonDetail person={makePerson()} />);
 
     for (const metric of RUBRIC_METRICS.slice(0, 9)) {
@@ -128,13 +149,12 @@ describe("PersonDetail", () => {
       );
     }
     expect(screen.getByText("9 of 10 metrics scored")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save evaluation" })).toBeDisabled();
     expect(screen.getByRole("heading", { name: "Not evaluated yet" })).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("radio", { name: radioName(9, SCORES.currentBandwidth) }));
 
     expect(screen.getByText("10 of 10 metrics scored")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save evaluation" })).toBeEnabled();
     expect(screen.getByText("Live preview")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Core / Co-Owner" })).toBeInTheDocument();
     expect(screen.getByText("4.6")).toBeInTheDocument();
@@ -143,12 +163,12 @@ describe("PersonDetail", () => {
 
     await user.type(screen.getByLabelText(/Best skill/), "Pitching");
     await user.type(screen.getByLabelText(/^Notes/), "Stays calm under pressure.");
-    await user.click(screen.getByRole("button", { name: "Save evaluation" }));
 
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    });
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(
+      await screen.findByText("Evaluation saved.", {}, AUTOSAVE_TIMEOUT),
+    ).toBeInTheDocument();
+    const calls = fetchMock.mock.calls;
+    const [url, init] = calls[calls.length - 1] as [string, RequestInit];
     expect(url).toBe("/api/people/p1/evaluation");
     expect(init.method).toBe("PUT");
     expect(JSON.parse(String(init.body))).toEqual({
@@ -157,15 +177,14 @@ describe("PersonDetail", () => {
       notes: "Stays calm under pressure.",
     });
 
-    expect(await screen.findByText("Evaluation saved.")).toBeInTheDocument();
     expect(screen.getByText("Current assessment")).toBeInTheDocument();
     expect(screen.queryByText("Not saved yet")).not.toBeInTheDocument();
     expect(screen.getByText("Scored 13 Jan 2026")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Update evaluation" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save|update|discard/i })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Best skill/)).toHaveValue("Pitching");
   });
 
-  it("pre-fills a saved evaluation, previews unsaved edits, and discards them", async () => {
+  it("pre-fills a saved evaluation and autosaves score edits", async () => {
     const user = userEvent.setup();
     render(<PersonDetail person={makePerson({ evaluation: makeEvaluation() })} />);
 
@@ -173,10 +192,10 @@ describe("PersonDetail", () => {
     expect(screen.getByLabelText(/Best skill/)).toHaveValue("Visual design");
     expect(screen.getByLabelText(/^Notes/)).toHaveValue("Ships clean files.");
     expect(screen.getByText("10 of 10 metrics scored")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Update evaluation" })).toBeEnabled();
     expect(screen.getByText("Current assessment")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Core / Co-Owner" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Discard changes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save|update|discard/i })).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
 
     // Lower reliability while keeping independence high → Specialist / Consultant.
     await user.click(screen.getByRole("radio", { name: radioName(0, 1) })); // followThrough 1
@@ -190,16 +209,29 @@ describe("PersonDetail", () => {
     expect(screen.getByText("2.2")).toBeInTheDocument();
     expect(screen.getByText("4.5")).toBeInTheDocument();
     expect(screen.getByText("Not saved yet")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Discard changes" })).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Discard changes" }));
-
+    expect(
+      await screen.findByText("Evaluation saved.", {}, AUTOSAVE_TIMEOUT),
+    ).toBeInTheDocument();
+    const calls = fetchMock.mock.calls;
+    const [, init] = calls[calls.length - 1] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      scores: {
+        ...SCORES,
+        followThrough: 1,
+        earlyWarning: 2,
+        outputCare: 3,
+        carryVsDrag: 3,
+        creditBlame: 2,
+      },
+      bestSkill: "Visual design",
+      notes: "Ships clean files.",
+    });
     expect(screen.getByText("Current assessment")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Core / Co-Owner" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: radioName(0, 5) })).toBeChecked();
-    expect(screen.getByRole("radio", { name: radioName(7, 5) })).toBeChecked();
-    expect(screen.queryByRole("button", { name: "Discard changes" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Specialist / Consultant" })).toBeInTheDocument();
+    expect(screen.getByText("Scored 13 Jan 2026")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: radioName(0, 1) })).toBeChecked();
+    expect(screen.getByRole("radio", { name: radioName(7, 2) })).toBeChecked();
   });
 
   it("shows the bandwidth guardrail in the preview while Current Bandwidth is 2 or lower", async () => {
@@ -245,11 +277,11 @@ describe("PersonDetail", () => {
     expect(screen.getByRole("heading", { name: "Not evaluated yet" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: radioName(0, 5) })).not.toBeChecked();
     expect(screen.getByText("0 of 10 metrics scored")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save evaluation" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Clear evaluation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save|update|discard|clear/i })).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("shows per-metric server errors when saving an evaluation is rejected", async () => {
+  it("shows per-metric server errors when the automatic save is rejected", async () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValueOnce(
       Response.json(
@@ -266,9 +298,8 @@ describe("PersonDetail", () => {
 
     render(<PersonDetail person={makePerson()} />);
     await scoreAll(user);
-    await user.click(screen.getByRole("button", { name: "Save evaluation" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert", {}, AUTOSAVE_TIMEOUT)).toHaveTextContent(
       "Please fix the highlighted fields.",
     );
     expect(
@@ -277,14 +308,17 @@ describe("PersonDetail", () => {
     expect(screen.getByText("Live preview")).toBeInTheDocument();
     expect(screen.queryByText("Evaluation saved.")).not.toBeInTheDocument();
 
-    // Changing the flagged metric clears its error.
+    // Changing the flagged metric clears its error and retries the save.
     await user.click(screen.getByRole("radio", { name: radioName(2, 5) }));
     expect(
       screen.queryByText("Output Care must be a whole number from 1 to 5."),
     ).not.toBeInTheDocument();
+    expect(
+      await screen.findByText("Evaluation saved.", {}, AUTOSAVE_TIMEOUT),
+    ).toBeInTheDocument();
   });
 
-  it("keeps the draft intact when the server fails while saving", async () => {
+  it("keeps the draft intact and does not loop when the automatic save fails", async () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValueOnce(
       Response.json(
@@ -295,14 +329,63 @@ describe("PersonDetail", () => {
 
     render(<PersonDetail person={makePerson()} />);
     await scoreAll(user);
-    await user.click(screen.getByRole("button", { name: "Save evaluation" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert", {}, AUTOSAVE_TIMEOUT)).toHaveTextContent(
       "Something went wrong on our side.",
     );
     expect(screen.getByText("Live preview")).toBeInTheDocument();
     expect(screen.getByText("Not saved yet")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save evaluation" })).toBeEnabled();
+
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // A further edit retries the save automatically.
+    await user.click(screen.getByRole("radio", { name: radioName(9, 2) }));
+    expect(
+      await screen.findByText("Evaluation saved.", {}, AUTOSAVE_TIMEOUT),
+    ).toBeInTheDocument();
+  });
+
+  it("queues a follow-up save when edits land while a save is in flight", async () => {
+    const user = userEvent.setup();
+    let resolveFirst: ((response: Response) => void) | null = null;
+    let firstBody: RequestInit | null = null;
+    fetchMock.mockImplementationOnce(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((resolve) => {
+          firstBody = init;
+          resolveFirst = resolve;
+        }),
+    );
+
+    render(<PersonDetail person={makePerson()} />);
+    await scoreAll(user, SCORES);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    // Edit notes while the first request is still pending.
+    await user.type(screen.getByLabelText(/^Notes/), "Typed during flight.");
+    expect(resolveFirst).not.toBeNull();
+    resolveFirst!(echoEvaluationResponse(firstBody!));
+
+    await waitFor(
+      () => {
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+      },
+      AUTOSAVE_TIMEOUT,
+    );
+    const [, secondInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(JSON.parse(String(secondInit.body))).toEqual({
+      scores: { ...SCORES },
+      bestSkill: "",
+      notes: "Typed during flight.",
+    });
+    expect(
+      await screen.findByText("Evaluation saved.", {}, AUTOSAVE_TIMEOUT),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Notes/)).toHaveValue("Typed during flight.");
   });
 
   it("validates and saves edits to name and role", async () => {

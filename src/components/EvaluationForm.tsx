@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   clearEvaluationRequest,
   saveEvaluationRequest,
 } from "@/lib/client/people-api";
-import { ValidationError } from "@/lib/domain/errors";
 import {
   BEST_SKILL_MAX_LENGTH,
   NOTES_MAX_LENGTH,
@@ -41,6 +40,7 @@ interface EvaluationFormProps {
 }
 
 const SCORE_VALUES: readonly Score[] = [1, 2, 3, 4, 5];
+const AUTOSAVE_DELAY_MS = 400;
 
 type PartialScores = Partial<Record<MetricId, Score>>;
 
@@ -51,6 +51,25 @@ function toneForScore(value: Score): "low" | "mid" | "high" {
   return value === 3 ? "mid" : "high";
 }
 
+/**
+ * Stable fingerprint of a complete draft. Returns null while any metric is
+ * unscored so callers can tell "not ready to save" from "unchanged".
+ */
+function signatureFor(draft: {
+  scores: PartialScores;
+  bestSkill: string;
+  notes: string;
+}): string | null {
+  if (METRIC_IDS.some((id) => draft.scores[id] === undefined)) {
+    return null;
+  }
+  return JSON.stringify({
+    scores: METRIC_IDS.map((id) => [id, draft.scores[id]]),
+    bestSkill: draft.bestSkill,
+    notes: draft.notes,
+  });
+}
+
 export function EvaluationForm({
   personId,
   saved,
@@ -59,8 +78,6 @@ export function EvaluationForm({
   onCleared,
   onDraftChange,
 }: EvaluationFormProps) {
-  // The parent remounts this form (via `key`) whenever the saved evaluation
-  // changes, so local state is always seeded from the latest saved values.
   const [scores, setScores] = useState<PartialScores>(() =>
     saved ? { ...saved.scores } : {},
   );
@@ -68,7 +85,21 @@ export function EvaluationForm({
   const [notes, setNotes] = useState(saved?.notes ?? "");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [savedSignature, setSavedSignature] = useState<string | null>(() =>
+    saved ? signatureFor(saved) : null,
+  );
+  // A failed save is not retried automatically until the user edits the draft,
+  // so an outage does not turn into a tight retry loop.
+  const [blockedSignature, setBlockedSignature] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<"saving" | "clearing" | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const selectedCount = METRIC_IDS.filter((id) => scores[id] !== undefined).length;
 
@@ -78,6 +109,19 @@ export function EvaluationForm({
     }
     return assess(scores as MetricScores);
   }, [scores]);
+
+  const parsedDraft = useMemo<EvaluationDraft | null>(() => {
+    if (METRIC_IDS.some((id) => scores[id] === undefined)) {
+      return null;
+    }
+    try {
+      return parseEvaluationDraft({ scores, bestSkill, notes });
+    } catch {
+      return null;
+    }
+  }, [scores, bestSkill, notes]);
+
+  const currentSignature = parsedDraft ? signatureFor(parsedDraft) : null;
 
   const dirty = useMemo(() => {
     if (!saved) {
@@ -95,6 +139,57 @@ export function EvaluationForm({
     onDraftChange({ assessment, dirty, bestSkill });
   }, [assessment, dirty, bestSkill, onDraftChange]);
 
+  useEffect(() => {
+    if (pendingAction !== null || parsedDraft === null || currentSignature === null) {
+      return;
+    }
+    if (currentSignature === savedSignature || currentSignature === blockedSignature) {
+      return;
+    }
+
+    const draftToSave = parsedDraft;
+    const signatureToSave = currentSignature;
+    const timer = setTimeout(async () => {
+      setPendingAction("saving");
+      setFormError(null);
+      try {
+        const updated = await saveEvaluationRequest(personId, draftToSave);
+        if (!mountedRef.current) {
+          return;
+        }
+        setSavedSignature(signatureToSave);
+        setBlockedSignature(null);
+        setFieldErrors({});
+        onSaved(updated);
+      } catch (error) {
+        if (!mountedRef.current) {
+          return;
+        }
+        setBlockedSignature(signatureToSave);
+        if (error instanceof ApiError) {
+          setFieldErrors(error.fields);
+          setFormError(error.message);
+        } else {
+          setFormError("Could not save the evaluation. Try again.");
+        }
+      } finally {
+        if (mountedRef.current) {
+          setPendingAction(null);
+        }
+      }
+    }, AUTOSAVE_DELAY_MS);
+
+    return () => clearTimeout(timer);
+  }, [
+    pendingAction,
+    parsedDraft,
+    currentSignature,
+    savedSignature,
+    blockedSignature,
+    personId,
+    onSaved,
+  ]);
+
   function clearFieldError(field: string) {
     setFieldErrors((previous) => {
       if (!(field in previous)) {
@@ -111,58 +206,7 @@ export function EvaluationForm({
     clearFieldError(`scores.${metricId}`);
   }
 
-  function resetFromSaved() {
-    setScores(saved ? { ...saved.scores } : {});
-    setBestSkill(saved?.bestSkill ?? "");
-    setNotes(saved?.notes ?? "");
-    setFieldErrors({});
-    setFormError(null);
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pendingAction !== null) {
-      return;
-    }
-    setFormError(null);
-
-    let draft: EvaluationDraft;
-    try {
-      draft = parseEvaluationDraft({ scores, bestSkill, notes });
-    } catch (error) {
-      if (error instanceof ValidationError) {
-        setFieldErrors(error.fields);
-        const hasScoreErrors = Object.keys(error.fields).some((key) =>
-          key.startsWith("scores."),
-        );
-        setFormError(
-          hasScoreErrors
-            ? "Score all 10 metrics before saving."
-            : "Check the highlighted fields before saving.",
-        );
-        return;
-      }
-      throw error;
-    }
-
-    setPendingAction("saving");
-    try {
-      const updated = await saveEvaluationRequest(personId, draft);
-      setFieldErrors({});
-      onSaved(updated);
-    } catch (error) {
-      if (error instanceof ApiError) {
-        setFieldErrors(error.fields);
-        setFormError(error.message);
-      } else {
-        setFormError("Could not save the evaluation. Try again.");
-      }
-    } finally {
-      setPendingAction(null);
-    }
-  }
-
-  async function handleClear() {
+  const handleClear = useCallback(async () => {
     if (pendingAction !== null) {
       return;
     }
@@ -170,19 +214,39 @@ export function EvaluationForm({
     setFormError(null);
     try {
       const updated = await clearEvaluationRequest(personId);
+      if (!mountedRef.current) {
+        return;
+      }
+      setScores({});
+      setBestSkill("");
+      setNotes("");
+      setFieldErrors({});
+      setSavedSignature(null);
+      setBlockedSignature(null);
       onCleared(updated);
     } catch (error) {
+      if (!mountedRef.current) {
+        return;
+      }
       setFormError(
         error instanceof ApiError
           ? error.message
           : "Could not clear the evaluation. Try again.",
       );
     } finally {
-      setPendingAction(null);
+      if (mountedRef.current) {
+        setPendingAction(null);
+      }
     }
-  }
+  }, [pendingAction, personId, onCleared]);
 
   const busy = pendingAction !== null;
+  const statusText =
+    pendingAction === "saving"
+      ? "Saving…"
+      : pendingAction === "clearing"
+        ? "Clearing…"
+        : statusMessage;
 
   return (
     <section className="card evaluation" aria-labelledby="evaluation-heading">
@@ -196,7 +260,7 @@ export function EvaluationForm({
         </p>
       </header>
 
-      <form onSubmit={handleSubmit} noValidate className="evaluation__form">
+      <div className="evaluation__form">
         <div className="metric-list">
           {RUBRIC_METRICS.map((metric) => {
             const selected = scores[metric.id];
@@ -327,16 +391,6 @@ export function EvaluationForm({
             {selectedCount} of 10 metrics scored
           </p>
           <div className="evaluation__actions">
-            {saved && dirty && (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={resetFromSaved}
-                disabled={busy}
-              >
-                Discard changes
-              </button>
-            )}
             {saved && (
               <button
                 type="button"
@@ -347,24 +401,16 @@ export function EvaluationForm({
                 {pendingAction === "clearing" ? "Clearing…" : "Clear evaluation"}
               </button>
             )}
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={selectedCount < METRIC_IDS.length || busy}
-            >
-              {pendingAction === "saving"
-                ? "Saving…"
-                : saved
-                  ? "Update evaluation"
-                  : "Save evaluation"}
-            </button>
           </div>
         </div>
 
         <p className="form-status" role="status" aria-live="polite">
-          {statusMessage}
+          {statusText ??
+            (selectedCount < METRIC_IDS.length
+              ? "Scores save automatically once all 10 metrics are selected."
+              : null)}
         </p>
-      </form>
+      </div>
     </section>
   );
 }

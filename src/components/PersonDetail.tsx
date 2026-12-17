@@ -65,8 +65,9 @@ export function PersonDetail({ person: initialPerson }: PersonDetailProps) {
 
   const savedAssessment = person.evaluation ? assess(person.evaluation.scores) : null;
   const showPreview = draft.dirty && draft.assessment !== null;
-  const panelAssessment: Assessment | null = showPreview ? draft.assessment : savedAssessment;
-  const panelBestSkill = showPreview ? draft.bestSkill : person.evaluation?.bestSkill;
+  const panelAssessment: Assessment | null = draft.assessment ?? savedAssessment;
+  const panelBestSkill =
+    draft.assessment !== null ? draft.bestSkill : (person.evaluation?.bestSkill ?? "");
   const panelUpdatedAt = showPreview ? null : (person.evaluation?.updatedAt ?? null);
 
   function startEditing() {
@@ -306,7 +307,6 @@ export function PersonDetail({ person: initialPerson }: PersonDetailProps) {
       <div className="detail-grid">
         <div className="detail-main">
           <EvaluationForm
-            key={person.evaluation?.updatedAt ?? "unsaved"}
             personId={person.id}
             saved={person.evaluation}
             statusMessage={evaluationMessage}
