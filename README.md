@@ -42,6 +42,19 @@ Tasks are sorted by soonest due date (then oldest created first), can be searche
 or tag, and removed once handled. There is no scheduling, project, or completion workflow
 yet — this is only the inbox.
 
+## Feature 3 — Settings (Hide / Archive Features)
+
+`/settings` lists every feature (`people` and `tasks`) with a **Visible / Archived** status
+and an **Archive** / **Restore** button.
+
+- Archiving a feature removes its sidebar link and adds an "archived" banner on its pages
+  with a link back to Settings.
+- Archiving never deletes data: archived routes stay reachable by URL, and restoring the
+  feature brings the sidebar link back.
+- Settings itself is always visible in the sidebar and cannot be archived.
+- Changes save immediately via `PUT /api/settings` and refresh the shell so the sidebar
+  updates right away.
+
 ### Using the app
 
 ```bash
@@ -58,6 +71,7 @@ Open http://localhost:3000.
   evaluation can still be cleared.
 - `/tasks` — task inbox: capture a task with title, tags, time needed, energy needed, and
   due date; search or filter, and remove tasks.
+- `/settings` — workspace settings: archive or restore the People and Tasks features.
 
 ### API
 
@@ -75,6 +89,8 @@ Open http://localhost:3000.
 | `GET` | `/api/tasks/:id` | Fetch one task |
 | `PATCH` | `/api/tasks/:id` | Update a task |
 | `DELETE` | `/api/tasks/:id` | Remove a task |
+| `GET` | `/api/settings` | Fetch workspace settings (defaults to none hidden) |
+| `PUT` | `/api/settings` | Save `{ hiddenFeatures: ("people" \| "tasks")[] }` |
 
 Validation failures return `400` with `{ error: { code, message, fields } }`; unknown ids
 return `404` with `{ error: { code: "NOT_FOUND", message } }`.
@@ -131,10 +147,23 @@ Collection: **`tasks`** — one document per task, document id = task id (UUID).
 Updates and deletes for tasks also run inside Firestore transactions, and malformed task
 documents fail loudly with `StoreError` → `500`.
 
+Document: **`settings/workspace`** — one workspace settings document.
+
+```json
+{
+  "hiddenFeatures": ["tasks"],
+  "updatedAt": "2026-12-17T10:00:00.000Z"
+}
+```
+
+`hiddenFeatures` may be empty; there is no document until settings are first saved, and a
+missing document is treated as "nothing hidden". Unknown or malformed values fail loudly
+with `StoreError` → `500`.
+
 ### Rules
 
-`firestore.rules` opens the `people` and `tasks` collections (single-user project, no
-Auth), while leaving every other path denied:
+`firestore.rules` opens the `people`, `tasks`, and `settings` collections (single-user
+project, no Auth), while leaving every other path denied:
 
 ```
 rules_version = '2';
@@ -144,6 +173,9 @@ service cloud.firestore {
       allow read, write: if true;
     }
     match /tasks/{taskId} {
+      allow read, write: if true;
+    }
+    match /settings/{docId} {
       allow read, write: if true;
     }
   }
@@ -157,8 +189,8 @@ Firebase CLI from the repo root:
 firebase deploy --only firestore:rules --project los4-99971
 ```
 
-Anyone with the app URL can read and write `people` and `tasks` until stronger rules (e.g.
-App Check or Auth) are added.
+Anyone with the app URL can read and write `people`, `tasks`, and `settings` until stronger
+rules (e.g. App Check or Auth) are added.
 
 ## Project layout
 
@@ -168,28 +200,35 @@ src/
     page.tsx                       People roster (server component)
     people/[id]/page.tsx           Person detail + evaluation (server component)
     tasks/page.tsx                 Tasks inbox (server component)
+    settings/page.tsx              Settings page (server component)
     api/people/...                 People route handlers (REST)
     api/tasks/...                  Tasks route handlers (REST)
-  components/                      Client UI (roster, detail, rubric form, task inbox)
+    api/settings/route.ts          Settings route handlers (REST)
+  components/                      Client UI (roster, detail, rubric form, task inbox, settings)
   lib/
     firebase/config.ts             Firebase web config (with env overrides)
     firebase/client.ts             App + Firestore singletons
-    domain/                        Pure rubric math, task validation, error types
+    domain/                        Pure rubric math, task validation, settings, error types
     data/people-repository.ts      PeopleRepository contract + StoreError
     data/firestore-people-repository.ts  Firestore implementation + document parsing
     data/people-store.ts           Process-wide people repository resolver
     data/tasks-repository.ts       TaskRepository contract
     data/firestore-tasks-repository.ts   Firestore implementation + document parsing
     data/tasks-store.ts            Process-wide task repository resolver
+    data/settings-repository.ts    SettingsRepository contract
+    data/firestore-settings-repository.ts Firestore implementation + document parsing
+    data/settings-store.ts         Process-wide settings repository resolver
     services/people-service.ts     People use cases over the repository
     services/tasks-service.ts      Task use cases over the repository
+    services/settings-service.ts   Settings use cases over the repository
     client/api-client.ts           Shared JSON fetch wrapper + ApiError
     client/people-api.ts           Typed people fetch wrappers
     client/tasks-api.ts            Typed task fetch wrappers
+    client/settings-api.ts         Typed settings fetch wrapper
     http/api.ts                    JSON body parsing + error-to-response mapping
     format.ts                      Display formatting helpers
   test/support/                    In-memory repositories for tests
-firestore.rules                    Open rules for the people and tasks collections
+firestore.rules                    Open rules for people, tasks, and settings collections
 firebase.json                      Firestore rules/indexes config for the Firebase CLI
 ```
 
@@ -207,13 +246,14 @@ npm run test:watch # Vitest in watch mode
 
 ## Testing
 
-- `src/lib/domain/*.test.ts` — rubric math, thresholds, guardrails, and task validation.
+- `src/lib/domain/*.test.ts` — rubric math, thresholds, guardrails, task validation, and
+  settings validation.
 - `src/lib/data/firestore-*-repository.test.ts` — repositories + document parsing against
   a mocked Firestore SDK (fake in-memory documents).
-- `src/lib/services/*-service.test.ts` — people and task use cases against in-memory
-  repositories.
+- `src/lib/services/*-service.test.ts` — people, task, and settings use cases against
+  in-memory repositories.
 - `src/app/api/**/api.test.ts` — route handlers (status codes, error envelopes).
 - `src/components/*.test.tsx` — roster add/search/validation, the full evaluation flow
-  (live preview, autosave, clear, bandwidth guardrail, edit, remove), and the task inbox
-  (add, validation, search, remove).
+  (live preview, autosave, clear, bandwidth guardrail, edit, remove), the task inbox
+  (add, validation, search, remove), and settings/sidebar/archive banner behavior.
 - `src/lib/format.test.ts`, `src/lib/firebase/config.test.ts` — formatting and config.

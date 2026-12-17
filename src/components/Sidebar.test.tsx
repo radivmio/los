@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+import { render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Sidebar } from "./Sidebar";
+import { ArchivedFeatureBanner } from "./ArchivedFeatureBanner";
+
+const navigation = vi.hoisted(() => ({ pathname: "/" }));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.pathname,
+}));
+
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string;
+    children: React.ReactNode;
+  } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+beforeEach(() => {
+  navigation.pathname = "/";
+});
+
+describe("Sidebar", () => {
+  it("shows People, Tasks, and Settings links by default", () => {
+    render(<Sidebar />);
+
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const labels = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.textContent?.trim());
+    expect(labels).toEqual(["People", "Tasks", "Settings"]);
+    expect(within(nav).getByRole("link", { name: "People" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
+  });
+
+  it("filters archived features but always keeps Settings", () => {
+    render(<Sidebar hiddenFeatures={["people", "tasks"]} />);
+
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const labels = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.textContent?.trim());
+    expect(labels).toEqual(["Settings"]);
+  });
+
+  it("filters only the archived feature", () => {
+    render(<Sidebar hiddenFeatures={["tasks"]} />);
+
+    expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Tasks" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+  });
+
+  it("marks the matching section active", () => {
+    navigation.pathname = "/tasks";
+    const { rerender } = render(<Sidebar />);
+    expect(screen.getByRole("link", { name: "Tasks" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "People" })).not.toHaveAttribute("aria-current");
+
+    navigation.pathname = "/settings";
+    rerender(<Sidebar />);
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+});
+
+describe("ArchivedFeatureBanner", () => {
+  it("renders nothing when the feature is not archived", () => {
+    navigation.pathname = "/tasks";
+    const { container } = render(<ArchivedFeatureBanner hiddenFeatures={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders nothing on Settings", () => {
+    navigation.pathname = "/settings";
+    const { container } = render(<ArchivedFeatureBanner hiddenFeatures={["people", "tasks"]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("announces the archived feature on its route with a link to Settings", () => {
+    navigation.pathname = "/people/abc";
+    render(<ArchivedFeatureBanner hiddenFeatures={["people"]} />);
+
+    const banner = screen.getByRole("status");
+    expect(banner).toHaveTextContent("People is archived.");
+    expect(banner).toHaveTextContent("hidden from the sidebar");
+    expect(within(banner).getByRole("link", { name: "Manage in Settings" })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
+  });
+
+  it("only flags the matching feature", () => {
+    navigation.pathname = "/tasks";
+    const { container } = render(<ArchivedFeatureBanner hiddenFeatures={["people"]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
