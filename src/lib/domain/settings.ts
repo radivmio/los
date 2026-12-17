@@ -1,6 +1,6 @@
 import { ValidationError } from "./errors";
 
-export const FEATURE_IDS = ["people", "tasks"] as const;
+export const FEATURE_IDS = ["people", "tasks", "calendar"] as const;
 export type FeatureId = (typeof FEATURE_IDS)[number];
 
 export interface FeatureDefinition {
@@ -28,6 +28,14 @@ export const FEATURES: readonly FeatureDefinition[] = [
     href: "/tasks",
     exactPaths: ["/tasks"],
     matchPrefixes: ["/tasks"],
+  },
+  {
+    id: "calendar",
+    name: "Calendar",
+    description: "Month view of tasks by due date, built to host future features too.",
+    href: "/calendar",
+    exactPaths: ["/calendar"],
+    matchPrefixes: ["/calendar"],
   },
 ];
 

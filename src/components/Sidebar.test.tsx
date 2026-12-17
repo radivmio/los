@@ -30,14 +30,18 @@ beforeEach(() => {
 });
 
 describe("Sidebar", () => {
-  it("shows People, Tasks, and Settings links by default", () => {
+  it("shows People, Tasks, Calendar, and Settings links by default", () => {
     render(<Sidebar />);
 
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const labels = within(nav)
       .getAllByRole("link")
       .map((link) => link.textContent?.trim());
-    expect(labels).toEqual(["People", "Tasks", "Settings"]);
+    expect(labels).toEqual(["People", "Tasks", "Calendar", "Settings"]);
+    expect(within(nav).getByRole("link", { name: "Calendar" })).toHaveAttribute(
+      "href",
+      "/calendar",
+    );
     expect(within(nav).getByRole("link", { name: "People" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -49,7 +53,7 @@ describe("Sidebar", () => {
   });
 
   it("filters archived features but always keeps Settings", () => {
-    render(<Sidebar hiddenFeatures={["people", "tasks"]} />);
+    render(<Sidebar hiddenFeatures={["people", "tasks", "calendar"]} />);
 
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const labels = within(nav)
@@ -63,7 +67,16 @@ describe("Sidebar", () => {
 
     expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Tasks" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Calendar" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+  });
+
+  it("hides the Calendar link when Calendar is archived", () => {
+    render(<Sidebar hiddenFeatures={["calendar"]} />);
+
+    expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tasks" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Calendar" })).not.toBeInTheDocument();
   });
 
   it("marks the matching section active", () => {
@@ -81,6 +94,14 @@ describe("Sidebar", () => {
       "aria-current",
       "page",
     );
+
+    navigation.pathname = "/calendar";
+    rerender(<Sidebar />);
+    expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
   });
 });
 

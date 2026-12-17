@@ -12,9 +12,11 @@ export function Sidebar({ hiddenFeatures = [] }: SidebarProps) {
   const pathname = usePathname();
   const peopleActive = pathname === "/" || pathname.startsWith("/people");
   const tasksActive = pathname === "/tasks" || pathname.startsWith("/tasks/");
+  const calendarActive = pathname === "/calendar" || pathname.startsWith("/calendar/");
   const settingsActive = pathname === "/settings" || pathname.startsWith("/settings/");
   const peopleHidden = hiddenFeatures.includes("people");
   const tasksHidden = hiddenFeatures.includes("tasks");
+  const calendarHidden = hiddenFeatures.includes("calendar");
 
   return (
     <aside className="sidebar">
@@ -77,6 +79,30 @@ export function Sidebar({ hiddenFeatures = [] }: SidebarProps) {
               <path d="M5.6 5h12.8L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5z" />
             </svg>
             <span>Tasks</span>
+          </Link>
+        )}
+        {!calendarHidden && (
+          <Link
+            href="/calendar"
+            className={`nav__item${calendarActive ? " nav__item--active" : ""}`}
+            aria-current={calendarActive ? "page" : undefined}
+          >
+            <svg
+              className="nav__icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+              <path d="M3.5 9.5h17" />
+              <path d="M8 3v4" />
+              <path d="M16 3v4" />
+            </svg>
+            <span>Calendar</span>
           </Link>
         )}
         <Link

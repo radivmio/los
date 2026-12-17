@@ -44,8 +44,8 @@ yet — this is only the inbox.
 
 ## Feature 3 — Settings (Hide / Archive Features)
 
-`/settings` lists every feature (`people` and `tasks`) with a **Visible / Archived** status
-and an **Archive** / **Restore** button.
+`/settings` lists every feature (`people`, `tasks`, and `calendar`) with a **Visible /
+Archived** status and an **Archive** / **Restore** button.
 
 - Archiving a feature removes its sidebar link and adds an "archived" banner on its pages
   with a link back to Settings.
@@ -54,6 +54,22 @@ and an **Archive** / **Restore** button.
 - Settings itself is always visible in the sidebar and cannot be archived.
 - Changes save immediately via `PUT /api/settings` and refresh the shell so the sidebar
   updates right away.
+
+## Feature 4 — Calendar
+
+`/calendar` is a month view that places your tasks on their due dates.
+
+- Fixed 6-week Sunday-first grid with previous/next month navigation and a **Today**
+  button; today and the selected day are highlighted.
+- Each day cell shows up to three entries (tinted by energy level) with a "+N more" hint;
+  clicking a day opens an agenda panel with the full list: title, source badge, tags, time
+  needed, energy needed, and a link back to Tasks.
+- Calendar entries come from a source-agnostic `CalendarEntry` shape
+  (`src/lib/domain/calendar.ts`), so future features can contribute entries without
+  changing the grid or day panel.
+- Calendar reads tasks through the existing service on the server; no new Firestore
+  collection or API route is needed. Calendar can be archived from Settings like any other
+  feature.
 
 ### Using the app
 
@@ -71,7 +87,10 @@ Open http://localhost:3000.
   evaluation can still be cleared.
 - `/tasks` — task inbox: capture a task with title, tags, time needed, energy needed, and
   due date; search or filter, and remove tasks.
-- `/settings` — workspace settings: archive or restore the People and Tasks features.
+- `/calendar` — month calendar showing tasks on their due dates, with a selected-day
+  agenda.
+- `/settings` — workspace settings: archive or restore the People, Tasks, and Calendar
+  features.
 
 ### API
 
@@ -200,15 +219,16 @@ src/
     page.tsx                       People roster (server component)
     people/[id]/page.tsx           Person detail + evaluation (server component)
     tasks/page.tsx                 Tasks inbox (server component)
+    calendar/page.tsx              Calendar month view (server component)
     settings/page.tsx              Settings page (server component)
     api/people/...                 People route handlers (REST)
     api/tasks/...                  Tasks route handlers (REST)
     api/settings/route.ts          Settings route handlers (REST)
-  components/                      Client UI (roster, detail, rubric form, task inbox, settings)
+  components/                      Client UI (roster, detail, rubric form, task inbox, calendar, settings)
   lib/
     firebase/config.ts             Firebase web config (with env overrides)
     firebase/client.ts             App + Firestore singletons
-    domain/                        Pure rubric math, task validation, settings, error types
+    domain/                        Pure rubric math, task validation, calendar grid, settings, errors
     data/people-repository.ts      PeopleRepository contract + StoreError
     data/firestore-people-repository.ts  Firestore implementation + document parsing
     data/people-store.ts           Process-wide people repository resolver
@@ -246,8 +266,8 @@ npm run test:watch # Vitest in watch mode
 
 ## Testing
 
-- `src/lib/domain/*.test.ts` — rubric math, thresholds, guardrails, task validation, and
-  settings validation.
+- `src/lib/domain/*.test.ts` — rubric math, thresholds, guardrails, task validation,
+  calendar grid/date helpers, and settings validation.
 - `src/lib/data/firestore-*-repository.test.ts` — repositories + document parsing against
   a mocked Firestore SDK (fake in-memory documents).
 - `src/lib/services/*-service.test.ts` — people, task, and settings use cases against
@@ -255,5 +275,6 @@ npm run test:watch # Vitest in watch mode
 - `src/app/api/**/api.test.ts` — route handlers (status codes, error envelopes).
 - `src/components/*.test.tsx` — roster add/search/validation, the full evaluation flow
   (live preview, autosave, clear, bandwidth guardrail, edit, remove), the task inbox
-  (add, validation, search, remove), and settings/sidebar/archive banner behavior.
+  (add, validation, search, remove), the calendar month grid/day agenda, and
+  settings/sidebar/archive banner behavior.
 - `src/lib/format.test.ts`, `src/lib/firebase/config.test.ts` — formatting and config.

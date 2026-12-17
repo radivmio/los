@@ -31,10 +31,12 @@ describe("SettingsClient", () => {
     const list = screen.getByRole("list", { name: "Features" });
     expect(list).toHaveTextContent("People");
     expect(list).toHaveTextContent("Tasks");
-    expect(list).toHaveTextContent("/tasks");
-    expect(screen.getAllByText("Visible")).toHaveLength(2);
+    expect(list).toHaveTextContent("Calendar");
+    expect(list).toHaveTextContent("/calendar");
+    expect(screen.getAllByText("Visible")).toHaveLength(3);
     expect(screen.getByRole("button", { name: "Archive People" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive Tasks" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archive Calendar" })).toBeInTheDocument();
     expect(screen.queryByText(/Last saved/)).not.toBeInTheDocument();
   });
 

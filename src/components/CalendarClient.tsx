@@ -1,0 +1,251 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import {
+  WEEKDAY_LABELS,
+  buildMonthGrid,
+  countEntriesInMonth,
+  dayLabel,
+  groupEntriesByDate,
+  isSameMonth,
+  monthLabel,
+  parseDateKey,
+  shiftMonth,
+  taskEntries,
+  type CalendarEntry,
+  type CalendarMonth,
+} from "@/lib/domain/calendar";
+import { ENERGY_LABELS } from "@/lib/domain/task";
+import type { Task } from "@/lib/domain/task";
+import { formatDuration } from "@/lib/format";
+
+interface CalendarClientProps {
+  initialTasks: Task[];
+  todayKey: string;
+  initialMonth: CalendarMonth;
+}
+
+interface EntrySource {
+  entries: CalendarEntry[];
+}
+
+/** Future features plug in here by contributing entries alongside tasks. */
+function collectEntries(tasks: readonly Task[]): EntrySource {
+  return { entries: taskEntries(tasks) };
+}
+
+export function CalendarClient({ initialTasks, todayKey, initialMonth }: CalendarClientProps) {
+  const [viewMonth, setViewMonth] = useState<CalendarMonth>(() => ({ ...initialMonth }));
+  const [selectedDate, setSelectedDate] = useState<string>(todayKey);
+
+  const entries = useMemo(() => collectEntries(initialTasks).entries, [initialTasks]);
+  const entriesByDate = useMemo(() => groupEntriesByDate(entries), [entries]);
+  const weeks = useMemo(() => buildMonthGrid(viewMonth), [viewMonth]);
+  const monthEntryCount = useMemo(
+    () => countEntriesInMonth(entries, viewMonth),
+    [entries, viewMonth],
+  );
+  const selectedEntries = entriesByDate.get(selectedDate) ?? [];
+  const todayParsed = parseDateKey(todayKey);
+  const todayMonth: CalendarMonth = todayParsed
+    ? { year: todayParsed.year, month: todayParsed.month }
+    : initialMonth;
+  const viewingCurrentMonth = isSameMonth(viewMonth, todayMonth);
+
+  function goToMonth(month: CalendarMonth) {
+    setViewMonth(month);
+  }
+
+  function goToToday() {
+    setViewMonth(todayMonth);
+    setSelectedDate(todayKey);
+  }
+
+  function entryCountLabel(count: number): string {
+    return count === 1 ? "1 entry" : `${count} entries`;
+  }
+
+  return (
+    <div className="page">
+      <header className="page-header">
+        <div className="page-header__text">
+          <p className="eyebrow">Calendar</p>
+          <h1>{monthLabel(viewMonth)}</h1>
+          <p className="page-subtitle">
+            Tasks placed on their due dates, with room for other features to show up here
+            later.
+          </p>
+        </div>
+        <div className="stat-strip" aria-label="Calendar summary">
+          <div className="stat">
+            <span className="stat__value">{monthEntryCount}</span>
+            <span className="stat__label">{monthEntryCount === 1 ? "entry" : "entries"}</span>
+          </div>
+          <div className="stat">
+            <span className="stat__value">{entries.length}</span>
+            <span className="stat__label">total tasks</span>
+          </div>
+        </div>
+      </header>
+
+      <div className="calendar-layout">
+        <section className="card calendar-panel" aria-labelledby="calendar-heading">
+          <div className="calendar-toolbar">
+            <h2 id="calendar-heading" className="sr-only">
+              {monthLabel(viewMonth)} calendar
+            </h2>
+            <div className="calendar-nav">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => goToMonth(shiftMonth(viewMonth, -1))}
+                aria-label={`Previous month, ${monthLabel(shiftMonth(viewMonth, -1))}`}
+              >
+                ← Prev
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={goToToday}
+                disabled={viewingCurrentMonth && selectedDate === todayKey}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => goToMonth(shiftMonth(viewMonth, 1))}
+                aria-label={`Next month, ${monthLabel(shiftMonth(viewMonth, 1))}`}
+              >
+                Next →
+              </button>
+            </div>
+            <p className="calendar-toolbar__label" aria-live="polite">
+              {monthLabel(viewMonth)}
+            </p>
+          </div>
+
+          <div className="calendar-weekdays" aria-hidden="true">
+            {WEEKDAY_LABELS.map((label) => (
+              <span key={label} className="calendar-weekday">
+                {label}
+              </span>
+            ))}
+          </div>
+
+          <div className="calendar-grid" role="grid" aria-label={monthLabel(viewMonth)}>
+            {weeks.map((week, weekIndex) => (
+              <div className="calendar-week" role="row" key={weekIndex}>
+                {week.map((day) => {
+                  const dayEntries = entriesByDate.get(day.dateKey) ?? [];
+                  const isToday = day.dateKey === todayKey;
+                  const isSelected = day.dateKey === selectedDate;
+                  const classNames = [
+                    "calendar-day",
+                    day.inMonth ? "" : "calendar-day--outside",
+                    isToday ? "calendar-day--today" : "",
+                    isSelected ? "calendar-day--selected" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ");
+                  return (
+                    <button
+                      key={day.dateKey}
+                      type="button"
+                      role="gridcell"
+                      className={classNames}
+                      onClick={() => setSelectedDate(day.dateKey)}
+                      aria-selected={isSelected}
+                      aria-label={`${dayLabel(day.dateKey)}, ${entryCountLabel(dayEntries.length)}`}
+                    >
+                      <span className="calendar-day__number">{day.day}</span>
+                      {dayEntries.length > 0 && (
+                        <span className="calendar-day__entries">
+                          {dayEntries.slice(0, 3).map((entry) => (
+                            <span
+                              key={entry.id}
+                              className={`calendar-entry calendar-entry--${entry.energy ?? "none"}`}
+                            >
+                              {entry.title}
+                            </span>
+                          ))}
+                          {dayEntries.length > 3 && (
+                            <span className="calendar-day__more">
+                              +{dayEntries.length - 3} more
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <aside className="card calendar-agenda" aria-labelledby="calendar-agenda-heading">
+          <p className="eyebrow">Selected day</p>
+          <h2 id="calendar-agenda-heading">{dayLabel(selectedDate)}</h2>
+          <p className="calendar-agenda__count">
+            {selectedEntries.length === 0
+              ? "Nothing scheduled."
+              : entryCountLabel(selectedEntries.length)}
+          </p>
+
+          {selectedEntries.length === 0 && (
+            <p className="calendar-agenda__empty">
+              No tasks due on this day. Pick another day or add one from the Tasks inbox.
+            </p>
+          )}
+
+          {selectedEntries.length > 0 && (
+            <ul className="calendar-agenda__list" aria-label={`Entries for ${selectedDate}`}>
+              {selectedEntries.map((entry) => (
+                <li key={entry.id} className="calendar-agenda__item">
+                  <div className="calendar-agenda__head">
+                    <h3>{entry.title}</h3>
+                    <span className="role-chip">{entry.sourceLabel}</span>
+                  </div>
+                  {entry.tags && entry.tags.length > 0 && (
+                    <div className="tag-list" aria-label={`Tags for ${entry.title}`}>
+                      {entry.tags.map((tag) => (
+                        <span key={tag} className="tag-chip">
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <dl className="task-meta calendar-agenda__meta">
+                    {entry.timeMinutes !== undefined && (
+                      <div className="task-meta__item">
+                        <dt>Time</dt>
+                        <dd>{formatDuration(entry.timeMinutes)}</dd>
+                      </div>
+                    )}
+                    {entry.energy && (
+                      <div className="task-meta__item">
+                        <dt>Energy</dt>
+                        <dd>
+                          <span className={`energy-badge energy-badge--${entry.energy}`}>
+                            {ENERGY_LABELS[entry.energy]}
+                          </span>
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  {entry.href && (
+                    <Link href={entry.href} className="calendar-agenda__link">
+                      Open in Tasks
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
