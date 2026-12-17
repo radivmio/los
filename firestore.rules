@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // LifeOS is a single-user project with no Firebase Auth.
+    // The People collection is intentionally open; everything else stays denied.
+    match /people/{personId} {
+      allow read, write: if true;
+    }
+  }
+}
