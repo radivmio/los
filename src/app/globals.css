@@ -2949,6 +2949,7 @@ ul {
 }
 
 .task-filters {
+  padding-bottom: 10px;
   border-bottom: 2px solid var(--ink);
 }
 
