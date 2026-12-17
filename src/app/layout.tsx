@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import { ArchivedFeatureBanner } from "@/components/ArchivedFeatureBanner";
 import { Sidebar } from "@/components/Sidebar";
@@ -18,6 +18,12 @@ const instrumentSans = Instrument_Sans({
 });
 
 export const dynamic = "force-dynamic";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#2b1a78",
+};
 
 export const metadata: Metadata = {
   title: {

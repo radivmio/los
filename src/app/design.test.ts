@@ -37,3 +37,30 @@ describe("LifeOS visual identity", () => {
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
   });
 });
+
+describe("responsive layout", () => {
+  it("exports a mobile viewport from the root layout", () => {
+    expect(layout).toContain("export const viewport: Viewport");
+    expect(layout).toContain('width: "device-width"');
+    expect(layout).toContain("initialScale: 1");
+  });
+
+  it("uses fluid type and spacing at the base layer", () => {
+    expect(css).toContain("font-size: clamp(1rem, 0.95rem + 0.2vw, 1.0625rem);");
+    expect(css).toContain("padding: clamp(20px, 3.2vw, 40px) clamp(16px, 3.4vw, 48px)");
+  });
+
+  it("covers the standard breakpoints", () => {
+    expect(css).toContain("@media (max-width: 1023px)");
+    expect(css).toContain("@media (max-width: 767px)");
+    expect(css).toContain("@media (max-width: 640px)");
+    expect(css).toContain("@media (max-width: 479px)");
+    expect(css).toContain("@media (min-width: 1440px)");
+  });
+
+  it("wraps the mobile nav and keeps touch targets at 44px", () => {
+    expect(css).toContain("grid-template-columns: minmax(0, 1fr);");
+    expect(css).toContain("min-height: 44px;");
+    expect(css).toContain("@media (pointer: coarse), (max-width: 640px)");
+  });
+});

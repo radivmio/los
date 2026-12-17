@@ -122,6 +122,11 @@ with a marigold active tab, Bricolage Grotesque for display type, Instrument San
 and hard ink borders with offset shadows on cards, buttons, and fields. Design tokens live at
 the top of `src/app/globals.css`; the visual-identity overrides sit in one block at the end.
 
+Responsive behavior follows the `responsive-ui` skill: fluid `clamp()` type and spacing,
+standard 640 / 768 / 1024 / 1280 / 1440 breakpoints, a wrapping top nav on phones, a sticky
+single-row nav on tablets, compact calendar cells below 480px, 44px touch targets on coarse
+pointers, and 16px form inputs to prevent mobile zoom.
+
 ### API
 
 | Method | Path | Purpose |
