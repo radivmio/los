@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./Sidebar";
 import { ArchivedFeatureBanner } from "./ArchivedFeatureBanner";
 
-const navigation = vi.hoisted(() => ({ pathname: "/" }));
+const navigation = vi.hoisted(() => ({ pathname: "/", pending: false }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
 }));
 
 vi.mock("next/link", () => ({
+  useLinkStatus: () => ({ pending: navigation.pending }),
   default: ({
     href,
     children,
@@ -27,6 +28,7 @@ vi.mock("next/link", () => ({
 
 beforeEach(() => {
   navigation.pathname = "/";
+  navigation.pending = false;
 });
 
 describe("Sidebar", () => {
@@ -63,6 +65,20 @@ describe("Sidebar", () => {
     expect(screen.getByText("abc1234")).toBeInTheDocument();
     expect(screen.queryByText(/Scoring follows/)).not.toBeInTheDocument();
     expect(screen.queryByText(/v0\.1/)).not.toBeInTheDocument();
+  });
+
+  it("marks links pending while a navigation is in flight", () => {
+    navigation.pending = true;
+    const { container } = render(<Sidebar />);
+
+    expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(5);
+  });
+
+  it("does not mark links pending once the navigation settles", () => {
+    const { container } = render(<Sidebar />);
+
+    expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-pending="false"]')).toHaveLength(5);
   });
 
   it("filters archived features but always keeps Settings", () => {

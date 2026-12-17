@@ -113,6 +113,10 @@ Open http://localhost:3000.
 The sidebar footer shows only the current git commit short hash (resolved server-side in
 the root layout).
 
+Route navigation is tuned for instant feedback: every route has a `loading.tsx` skeleton,
+sidebar links prefetch their destination, visited routes stay cached client-side for a
+short window (`experimental.staleTimes`), and a short fade-in plays on each route change.
+
 ### API
 
 | Method | Path | Purpose |

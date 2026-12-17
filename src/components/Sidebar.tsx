@@ -1,12 +1,27 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import type { FeatureId } from "@/lib/domain/settings";
 
 interface SidebarProps {
   hiddenFeatures?: FeatureId[];
   commit?: string;
+}
+
+/**
+ * Small pulsing dot shown inside the clicked nav link while its route render
+ * is in flight. Sits inside the Link so useLinkStatus can report pending state.
+ */
+function NavPendingHint() {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      className={`nav__pending${pending ? " nav__pending--active" : ""}`}
+      data-pending={pending ? "true" : "false"}
+      aria-hidden="true"
+    />
+  );
 }
 
 export function Sidebar({ hiddenFeatures = [], commit = "unknown" }: SidebarProps) {
@@ -23,7 +38,7 @@ export function Sidebar({ hiddenFeatures = [], commit = "unknown" }: SidebarProp
 
   return (
     <aside className="sidebar">
-      <Link href="/" className="brand" aria-label="LifeOS home">
+      <Link href="/" className="brand" aria-label="LifeOS home" prefetch>
         <span className="brand__mark" aria-hidden="true">
           <span />
           <span />
@@ -41,6 +56,7 @@ export function Sidebar({ hiddenFeatures = [], commit = "unknown" }: SidebarProp
         {!homeHidden && (
           <Link
             href="/"
+            prefetch
             className={`nav__item${homeActive ? " nav__item--active" : ""}`}
             aria-current={homeActive ? "page" : undefined}
           >
@@ -59,11 +75,13 @@ export function Sidebar({ hiddenFeatures = [], commit = "unknown" }: SidebarProp
               <path d="M10 20v-5h4v5" />
             </svg>
             <span>Home</span>
+            <NavPendingHint />
           </Link>
         )}
         {!peopleHidden && (
           <Link
             href="/people"
+            prefetch
             className={`nav__item${peopleActive ? " nav__item--active" : ""}`}
             aria-current={peopleActive ? "page" : undefined}
           >
@@ -83,11 +101,13 @@ export function Sidebar({ hiddenFeatures = [], commit = "unknown" }: SidebarProp
               <path d="M15.4 5.2a3.2 3.2 0 0 1 0 5.6" />
             </svg>
             <span>People</span>
+            <NavPendingHint />
           </Link>
         )}
         {!tasksHidden && (
           <Link
             href="/tasks"
+            prefetch
             className={`nav__item${tasksActive ? " nav__item--active" : ""}`}
             aria-current={tasksActive ? "page" : undefined}
           >
@@ -105,11 +125,13 @@ export function Sidebar({ hiddenFeatures = [], commit = "unknown" }: SidebarProp
               <path d="M5.6 5h12.8L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5z" />
             </svg>
             <span>Tasks</span>
+            <NavPendingHint />
           </Link>
         )}
         {!calendarHidden && (
           <Link
             href="/calendar"
+            prefetch
             className={`nav__item${calendarActive ? " nav__item--active" : ""}`}
             aria-current={calendarActive ? "page" : undefined}
           >
@@ -129,10 +151,12 @@ export function Sidebar({ hiddenFeatures = [], commit = "unknown" }: SidebarProp
               <path d="M16 3v4" />
             </svg>
             <span>Calendar</span>
+            <NavPendingHint />
           </Link>
         )}
         <Link
           href="/settings"
+          prefetch
           className={`nav__item${settingsActive ? " nav__item--active" : ""}`}
           aria-current={settingsActive ? "page" : undefined}
         >
@@ -150,6 +174,7 @@ export function Sidebar({ hiddenFeatures = [], commit = "unknown" }: SidebarProp
             <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
           </svg>
           <span>Settings</span>
+          <NavPendingHint />
         </Link>
       </nav>
 
