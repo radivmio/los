@@ -1,7 +1,6 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { PeopleRepository } from "@/lib/data/people-repository";
+import { createInMemoryPeopleRepository } from "@/test/support/in-memory-people-repository";
 import { GET as listPeopleRoute, POST as createPersonRoute } from "./route";
 import {
   DELETE as deletePersonRoute,
@@ -13,21 +12,21 @@ import {
   PUT as saveEvaluationRoute,
 } from "./[id]/evaluation/route";
 
-let tempDir: string;
-const originalDataDir = process.env.LIFEOS_DATA_DIR;
+const mocks = vi.hoisted(() => ({
+  repository: null as PeopleRepository | null,
+}));
 
-beforeEach(async () => {
-  tempDir = await mkdtemp(path.join(os.tmpdir(), "lifeos-api-"));
-  process.env.LIFEOS_DATA_DIR = tempDir;
-});
+vi.mock("@/lib/data/people-store", () => ({
+  getPeopleRepository: () => {
+    if (mocks.repository === null) {
+      throw new Error("Test repository was not initialised.");
+    }
+    return mocks.repository;
+  },
+}));
 
-afterEach(async () => {
-  if (originalDataDir === undefined) {
-    delete process.env.LIFEOS_DATA_DIR;
-  } else {
-    process.env.LIFEOS_DATA_DIR = originalDataDir;
-  }
-  await rm(tempDir, { recursive: true, force: true });
+beforeEach(() => {
+  mocks.repository = createInMemoryPeopleRepository();
 });
 
 function jsonRequest(method: string, body?: unknown): Request {
@@ -218,8 +217,7 @@ describe("people API", () => {
 
   it("returns a 500 envelope when storage fails unexpectedly", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    // A directory where the data file should be makes the read fail with EISDIR.
-    await mkdir(path.join(tempDir, "people.json"), { recursive: true });
+    vi.spyOn(mocks.repository!, "list").mockRejectedValueOnce(new Error("Firestore unavailable"));
 
     const response = await listPeopleRoute();
     expect(response.status).toBe(500);
