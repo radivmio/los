@@ -1,4 +1,4 @@
-import type { EnergyLevel, Task } from "./task";
+import type { EnergyLevel, Task, TaskStatus } from "./task";
 
 /** A calendar month. `month` is zero-based (0 = January, 11 = December). */
 export interface CalendarMonth {
@@ -30,6 +30,7 @@ export interface CalendarEntry {
   tags?: string[];
   timeMinutes?: number;
   energy?: EnergyLevel;
+  status?: TaskStatus;
   href?: string;
 }
 
@@ -162,6 +163,7 @@ export function taskEntries(tasks: readonly Task[]): CalendarEntry[] {
     tags: [...task.tags],
     timeMinutes: task.timeMinutes,
     energy: task.energy,
+    status: task.status,
     href: "/tasks",
   }));
 }

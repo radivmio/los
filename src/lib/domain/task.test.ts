@@ -45,6 +45,8 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     timeMinutes: 30,
     energy: "medium",
     dueDate: "2026-12-20",
+    status: "open",
+    completedAt: null,
     createdAt: "2026-12-17T09:00:00.000Z",
     updatedAt: "2026-12-17T09:00:00.000Z",
     ...overrides,
@@ -69,7 +71,18 @@ describe("parseTaskDraft", () => {
       timeMinutes: 45,
       energy: "high",
       dueDate: "2026-12-20",
+      status: "open",
     });
+  });
+
+  it("defaults status to open and accepts done", () => {
+    expect(parseTaskDraft(validInput()).status).toBe("open");
+    expect(parseTaskDraft(validInput({ status: "done" })).status).toBe("done");
+    expectFieldError(
+      () => parseTaskDraft(validInput({ status: "archived" })),
+      "status",
+      /open or done/i,
+    );
   });
 
   it("accepts an array of tags as well as a comma-separated string", () => {

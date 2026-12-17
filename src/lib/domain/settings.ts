@@ -1,6 +1,6 @@
 import { ValidationError } from "./errors";
 
-export const FEATURE_IDS = ["people", "tasks", "calendar"] as const;
+export const FEATURE_IDS = ["home", "people", "tasks", "calendar"] as const;
 export type FeatureId = (typeof FEATURE_IDS)[number];
 
 export interface FeatureDefinition {
@@ -14,11 +14,19 @@ export interface FeatureDefinition {
 
 export const FEATURES: readonly FeatureDefinition[] = [
   {
+    id: "home",
+    name: "Home",
+    description: "Curated list of your most visited sites.",
+    href: "/",
+    exactPaths: ["/"],
+    matchPrefixes: [],
+  },
+  {
     id: "people",
     name: "People",
     description: "Roster and role-fit evaluations built on the 10-metric rubric.",
-    href: "/",
-    exactPaths: ["/"],
+    href: "/people",
+    exactPaths: ["/people"],
     matchPrefixes: ["/people"],
   },
   {

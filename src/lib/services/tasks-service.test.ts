@@ -47,6 +47,8 @@ describe("tasks service", () => {
       timeMinutes: 45,
       energy: "high",
       dueDate: "2026-12-20",
+      status: "open",
+      completedAt: null,
       createdAt: "2026-12-17T09:00:00.000Z",
       updatedAt: "2026-12-17T09:00:00.000Z",
     });
@@ -123,6 +125,50 @@ describe("tasks service", () => {
     await tasks.deleteTask(created.id, repository);
     await expect(tasks.listTasks(repository)).resolves.toEqual([]);
     await expect(tasks.deleteTask(created.id, repository)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("tracks completion timestamps when a task is marked done and reopened", async () => {
+    const created = await tasks.createTask(
+      taskInput(),
+      new Date("2026-12-17T09:00:00.000Z"),
+      repository,
+    );
+    expect(created.status).toBe("open");
+    expect(created.completedAt).toBeNull();
+
+    const done = await tasks.updateTask(
+      created.id,
+      taskInput({ status: "done" }),
+      new Date("2026-12-18T10:00:00.000Z"),
+      repository,
+    );
+    expect(done.status).toBe("done");
+    expect(done.completedAt).toBe("2026-12-18T10:00:00.000Z");
+
+    const editedWhileDone = await tasks.updateTask(
+      created.id,
+      taskInput({ status: "done", title: "Call the bank back" }),
+      new Date("2026-12-19T10:00:00.000Z"),
+      repository,
+    );
+    expect(editedWhileDone.completedAt).toBe("2026-12-18T10:00:00.000Z");
+
+    const reopened = await tasks.updateTask(
+      created.id,
+      taskInput({ status: "open" }),
+      new Date("2026-12-20T10:00:00.000Z"),
+      repository,
+    );
+    expect(reopened.status).toBe("open");
+    expect(reopened.completedAt).toBeNull();
+
+    const createdDone = await tasks.createTask(
+      taskInput({ title: "Already done", status: "done" }),
+      new Date("2026-12-21T09:00:00.000Z"),
+      repository,
+    );
+    expect(createdDone.status).toBe("done");
+    expect(createdDone.completedAt).toBe("2026-12-21T09:00:00.000Z");
   });
 
   it("validates updates before touching storage", async () => {

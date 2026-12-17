@@ -1,7 +1,12 @@
 "use client";
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { ApiError, createTaskRequest, deleteTaskRequest } from "@/lib/client/tasks-api";
+import {
+  ApiError,
+  createTaskRequest,
+  deleteTaskRequest,
+  updateTaskRequest,
+} from "@/lib/client/tasks-api";
 import { ValidationError } from "@/lib/domain/errors";
 import {
   ENERGY_LABELS,
@@ -14,12 +19,15 @@ import {
   parseTaskDraft,
   type EnergyLevel,
   type Task,
+  type TaskStatus,
 } from "@/lib/domain/task";
 import { formatDate, formatDuration } from "@/lib/format";
 
 interface TasksClientProps {
   initialTasks: Task[];
 }
+
+type StatusFilter = "all" | TaskStatus;
 
 function sortTasks(tasks: Task[]): Task[] {
   return [...tasks].sort(compareTasksByDueDate);
@@ -38,9 +46,13 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
   const [submitting, setSubmitting] = useState(false);
   const [query, setQuery] = useState("");
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const titleInputRef = useRef<HTMLInputElement>(null);
 
+  const openCount = tasks.filter((task) => task.status === "open").length;
+  const doneCount = tasks.length - openCount;
   const totalMinutes = tasks.reduce((sum, task) => sum + task.timeMinutes, 0);
   const tagCount = useMemo(() => {
     const tags = new Set<string>();
@@ -54,15 +66,19 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
 
   const filteredTasks = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (needle.length === 0) {
-      return tasks;
-    }
-    return tasks.filter(
-      (task) =>
+    return tasks.filter((task) => {
+      if (statusFilter !== "all" && task.status !== statusFilter) {
+        return false;
+      }
+      if (needle.length === 0) {
+        return true;
+      }
+      return (
         task.title.toLowerCase().includes(needle) ||
-        task.tags.some((tag) => tag.includes(needle)),
-    );
-  }, [tasks, query]);
+        task.tags.some((tag) => tag.includes(needle))
+      );
+    });
+  }, [tasks, query, statusFilter]);
 
   function clearFieldError(field: string) {
     setFieldErrors((previous) => {
@@ -128,6 +144,42 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
     }
   }
 
+  async function handleToggleStatus(task: Task) {
+    if (togglingId !== null) {
+      return;
+    }
+    const nextStatus: TaskStatus = task.status === "done" ? "open" : "done";
+    setTogglingId(task.id);
+    setRemoveError(null);
+    setStatusMessage(null);
+    try {
+      const updated = await updateTaskRequest(task.id, {
+        title: task.title,
+        tags: task.tags,
+        timeMinutes: task.timeMinutes,
+        energy: task.energy,
+        dueDate: task.dueDate,
+        status: nextStatus,
+      });
+      setTasks((previous) =>
+        sortTasks(previous.map((entry) => (entry.id === task.id ? updated : entry))),
+      );
+      setStatusMessage(
+        nextStatus === "done"
+          ? `${task.title} marked done.`
+          : `${task.title} marked open.`,
+      );
+    } catch (error) {
+      setRemoveError(
+        error instanceof ApiError
+          ? error.message
+          : "Could not update this task. Try again.",
+      );
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
   async function handleRemove(task: Task) {
     if (removingId !== null) {
       return;
@@ -155,8 +207,8 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
           <p className="eyebrow">Tasks</p>
           <h1>Inbox</h1>
           <p className="page-subtitle">
-            Capture tasks as they come in. Every task carries tags, time needed, energy
-            needed, and a due date so you can sort the inbox later.
+            Capture tasks as they come in, then mark them done as you finish them. Every
+            task carries tags, time needed, energy needed, and a due date.
           </p>
         </div>
         <div className="stat-strip" aria-label="Inbox summary">
@@ -358,6 +410,28 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
             )}
           </div>
 
+          {tasks.length > 0 && (
+            <div className="task-filters" role="group" aria-label="Filter tasks by status">
+              {(
+                [
+                  ["all", "All", tasks.length],
+                  ["open", "Open", openCount],
+                  ["done", "Done", doneCount],
+                ] as const
+              ).map(([value, label, count]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`filter-tab${statusFilter === value ? " filter-tab--active" : ""}`}
+                  aria-pressed={statusFilter === value}
+                  onClick={() => setStatusFilter(value)}
+                >
+                  {label} <span className="filter-tab__count">{count}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {removeError && (
             <p className="form-alert inbox-alert" role="alert">
               {removeError}
@@ -374,18 +448,61 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
             </div>
           ) : filteredTasks.length === 0 ? (
             <div className="card empty">
-              <p className="empty__title">No matches for “{query.trim()}”</p>
-              <p className="empty__text">Try a different title or tag.</p>
-              <button type="button" className="btn btn-ghost" onClick={() => setQuery("")}>
-                Clear search
+              <p className="empty__title">
+                {query.trim().length > 0
+                  ? `No matches for “${query.trim()}”`
+                  : statusFilter === "done"
+                    ? "No done tasks yet"
+                    : "No open tasks"}
+              </p>
+              <p className="empty__text">
+                {query.trim().length > 0
+                  ? "Try a different title, tag, or status filter."
+                  : statusFilter === "done"
+                    ? "Mark a task done and it will show up here."
+                    : "Every task is done. Add a new one or restore a task."}
+              </p>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  setQuery("");
+                  setStatusFilter("all");
+                }}
+              >
+                {query.trim().length > 0 ? "Clear search" : "Show all tasks"}
               </button>
             </div>
           ) : (
             <ul className="task-list" aria-label="Inbox tasks">
-              {filteredTasks.map((task) => (
-                <li key={task.id} className="card task-card">
+              {filteredTasks.map((task) => {
+                const done = task.status === "done";
+                return (
+                <li
+                  key={task.id}
+                  className={`card task-card${done ? " task-card--done" : ""}`}
+                >
                   <div className="task-card__head">
-                    <h3 className="task-card__title">{task.title}</h3>
+                    <div className="task-card__title-row">
+                      <button
+                        type="button"
+                        className="task-check"
+                        onClick={() => handleToggleStatus(task)}
+                        disabled={togglingId !== null}
+                        aria-pressed={done}
+                        aria-label={
+                          done ? `Mark ${task.title} as open` : `Mark ${task.title} as done`
+                        }
+                      >
+                        <span className="task-check__box" aria-hidden="true">
+                          {done ? "✓" : ""}
+                        </span>
+                      </button>
+                      <h3 className="task-card__title">{task.title}</h3>
+                      {done && (
+                        <span className="status-chip status-chip--archived">Done</span>
+                      )}
+                    </div>
                     <button
                       type="button"
                       className="btn btn-ghost btn-ghost--danger btn-sm"
@@ -424,7 +541,8 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
                     </div>
                   </dl>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </section>

@@ -165,7 +165,9 @@ export function CalendarClient({ initialTasks, todayKey, initialMonth }: Calenda
                           {dayEntries.slice(0, 3).map((entry) => (
                             <span
                               key={entry.id}
-                              className={`calendar-entry calendar-entry--${entry.energy ?? "none"}`}
+                              className={`calendar-entry calendar-entry--${entry.energy ?? "none"}${
+                                entry.status === "done" ? " calendar-entry--done" : ""
+                              }`}
                             >
                               {entry.title}
                             </span>
@@ -206,7 +208,12 @@ export function CalendarClient({ initialTasks, todayKey, initialMonth }: Calenda
                 <li key={entry.id} className="calendar-agenda__item">
                   <div className="calendar-agenda__head">
                     <h3>{entry.title}</h3>
-                    <span className="role-chip">{entry.sourceLabel}</span>
+                    <span className="calendar-agenda__chips">
+                      {entry.status === "done" && (
+                        <span className="status-chip status-chip--visible">Done</span>
+                      )}
+                      <span className="role-chip">{entry.sourceLabel}</span>
+                    </span>
                   </div>
                   {entry.tags && entry.tags.length > 0 && (
                     <div className="tag-list" aria-label={`Tags for ${entry.title}`}>

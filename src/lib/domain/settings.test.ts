@@ -10,9 +10,15 @@ import {
 
 describe("settings domain", () => {
   it("defines every feature with routes", () => {
-    expect(FEATURE_IDS).toEqual(["people", "tasks", "calendar"]);
-    expect(FEATURES.map((feature) => feature.id)).toEqual(["people", "tasks", "calendar"]);
-    expect(featureForPath("/")).toMatchObject({ id: "people" });
+    expect(FEATURE_IDS).toEqual(["home", "people", "tasks", "calendar"]);
+    expect(FEATURES.map((feature) => feature.id)).toEqual([
+      "home",
+      "people",
+      "tasks",
+      "calendar",
+    ]);
+    expect(featureForPath("/")).toMatchObject({ id: "home" });
+    expect(featureForPath("/people")).toMatchObject({ id: "people" });
     expect(featureForPath("/people/abc")).toMatchObject({ id: "people" });
     expect(featureForPath("/tasks")).toMatchObject({ id: "tasks" });
     expect(featureForPath("/tasks/abc")).toMatchObject({ id: "tasks" });
@@ -22,6 +28,7 @@ describe("settings domain", () => {
   });
 
   it("recognizes feature ids", () => {
+    expect(isFeatureId("home")).toBe(true);
     expect(isFeatureId("people")).toBe(true);
     expect(isFeatureId("tasks")).toBe(true);
     expect(isFeatureId("calendar")).toBe(true);

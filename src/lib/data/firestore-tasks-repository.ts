@@ -12,8 +12,10 @@ import {
   TASK_TIME_MINUTES_MAX,
   TASK_TIME_MINUTES_MIN,
   isEnergyLevel,
+  isTaskStatus,
   isValidDueDate,
   type Task,
+  type TaskStatus,
 } from "../domain/task";
 import { StoreError } from "./store-error";
 import type { TaskRepository } from "./tasks-repository";
@@ -37,7 +39,22 @@ export function parseTaskDocument(id: string, data: unknown): Task {
   if (typeof id !== "string" || id.trim().length === 0 || !isRecord(data)) {
     throw new StoreError("Unexpected task document: expected an object with an id.");
   }
-  const { title, tags, timeMinutes, energy, dueDate, createdAt, updatedAt } = data;
+  const {
+    title,
+    tags,
+    timeMinutes,
+    energy,
+    dueDate,
+    status: rawStatus,
+    completedAt: rawCompletedAt,
+    createdAt,
+    updatedAt,
+  } = data;
+  // Older task documents predate status/completedAt; treat them as open.
+  const status: TaskStatus =
+    rawStatus === undefined || rawStatus === null ? "open" : (rawStatus as TaskStatus);
+  const completedAt =
+    rawCompletedAt === undefined || rawCompletedAt === null ? null : rawCompletedAt;
   if (
     typeof title !== "string" ||
     title.trim().length === 0 ||
@@ -51,11 +68,13 @@ export function parseTaskDocument(id: string, data: unknown): Task {
     timeMinutes > TASK_TIME_MINUTES_MAX ||
     !isEnergyLevel(energy) ||
     !isValidDueDate(dueDate) ||
+    !isTaskStatus(status) ||
+    (completedAt !== null && typeof completedAt !== "string") ||
     typeof createdAt !== "string" ||
     typeof updatedAt !== "string"
   ) {
     throw new StoreError(
-      `Unexpected document shape for ${TASKS_COLLECTION}/${id}: title, tags, timeMinutes, energy, dueDate, createdAt, and updatedAt are invalid.`,
+      `Unexpected document shape for ${TASKS_COLLECTION}/${id}: title, tags, timeMinutes, energy, dueDate, status, completedAt, createdAt, and updatedAt are invalid.`,
     );
   }
 
@@ -66,6 +85,8 @@ export function parseTaskDocument(id: string, data: unknown): Task {
     timeMinutes,
     energy,
     dueDate,
+    status,
+    completedAt: completedAt as string | null,
     createdAt,
     updatedAt,
   };
@@ -78,6 +99,8 @@ function taskFields(task: Task) {
     timeMinutes: task.timeMinutes,
     energy: task.energy,
     dueDate: task.dueDate,
+    status: task.status,
+    completedAt: task.completedAt,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   };

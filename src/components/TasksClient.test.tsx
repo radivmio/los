@@ -20,6 +20,8 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     timeMinutes: 30,
     energy: "medium",
     dueDate: "2026-12-20",
+    status: "open",
+    completedAt: null,
     createdAt: "2026-12-17T09:00:00.000Z",
     updatedAt: "2026-12-17T09:00:00.000Z",
     ...overrides,
@@ -165,6 +167,7 @@ describe("TasksClient", () => {
       timeMinutes: 45,
       energy: "medium",
       dueDate: "2026-12-20",
+      status: "open",
     });
 
     expect(screen.getByLabelText("Title")).toHaveValue("");
@@ -260,5 +263,99 @@ describe("TasksClient", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Task not found.");
     expect(screen.getByText("Call the bank")).toBeInTheDocument();
+  });
+
+  it("marks a task done, shows the done state, and reopens it", async () => {
+    const user = userEvent.setup();
+    const task = makeTask();
+    const doneTask = makeTask({
+      status: "done",
+      completedAt: "2026-12-18T10:00:00.000Z",
+    });
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ task: doneTask }))
+      .mockResolvedValueOnce(Response.json({ task }));
+
+    render(<TasksClient initialTasks={[task]} />);
+    await user.click(screen.getByRole("button", { name: "Mark Call the bank as done" }));
+
+    expect(await screen.findByText("Call the bank marked done.")).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/tasks/t1");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({
+      title: "Call the bank",
+      tags: ["admin", "phone"],
+      timeMinutes: 30,
+      energy: "medium",
+      dueDate: "2026-12-20",
+      status: "done",
+    });
+
+    const list = screen.getByRole("list", { name: "Inbox tasks" });
+    const item = within(list).getByRole("listitem");
+    expect(item).toHaveClass("task-card--done");
+    expect(item).toHaveTextContent("Done");
+    expect(screen.getByRole("button", { name: "Mark Call the bank as open" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Mark Call the bank as open" }));
+    expect(await screen.findByText("Call the bank marked open.")).toBeInTheDocument();
+    const [, reopenInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(JSON.parse(String(reopenInit.body))).toMatchObject({ status: "open" });
+    expect(within(list).getByRole("listitem")).not.toHaveClass("task-card--done");
+  });
+
+  it("filters tasks by status with counts", async () => {
+    const user = userEvent.setup();
+    const open = makeTask({ id: "t1", title: "Call the bank", status: "open" });
+    const done = makeTask({
+      id: "t2",
+      title: "Send invoice",
+      status: "done",
+      completedAt: "2026-12-18T10:00:00.000Z",
+    });
+    render(<TasksClient initialTasks={[open, done]} />);
+
+    const filters = screen.getByRole("group", { name: "Filter tasks by status" });
+    expect(within(filters).getByRole("button", { name: /All/ })).toHaveTextContent("2");
+    expect(within(filters).getByRole("button", { name: /Open/ })).toHaveTextContent("1");
+    expect(within(filters).getByRole("button", { name: /Done/ })).toHaveTextContent("1");
+
+    await user.click(within(filters).getByRole("button", { name: /Open/ }));
+    expect(screen.getByText("Call the bank")).toBeInTheDocument();
+    expect(screen.queryByText("Send invoice")).not.toBeInTheDocument();
+
+    await user.click(within(filters).getByRole("button", { name: /Done/ }));
+    expect(screen.queryByText("Call the bank")).not.toBeInTheDocument();
+    expect(screen.getByText("Send invoice")).toBeInTheDocument();
+
+    await user.click(within(filters).getByRole("button", { name: /All/ }));
+    expect(screen.getByText("Call the bank")).toBeInTheDocument();
+    expect(screen.getByText("Send invoice")).toBeInTheDocument();
+  });
+
+  it("keeps the task unchanged and reports the error when toggling fails", async () => {
+    const user = userEvent.setup();
+    const task = makeTask();
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        { error: { code: "INTERNAL_ERROR", message: "Something went wrong on our side." } },
+        { status: 500 },
+      ),
+    );
+
+    render(<TasksClient initialTasks={[task]} />);
+    await user.click(screen.getByRole("button", { name: "Mark Call the bank as done" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Something went wrong on our side.",
+    );
+    expect(screen.getByRole("button", { name: "Mark Call the bank as done" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 });

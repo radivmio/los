@@ -43,6 +43,8 @@ export async function createTask(
     timeMinutes: draft.timeMinutes,
     energy: draft.energy,
     dueDate: draft.dueDate,
+    status: draft.status,
+    completedAt: draft.status === "done" ? timestamp : null,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
@@ -56,15 +58,25 @@ export async function updateTask(
   repository: TaskRepository = getTaskRepository(),
 ): Promise<Task> {
   const draft = parseTaskDraft(input);
-  const updated = await repository.update(id, (task) => ({
-    ...task,
-    title: draft.title,
-    tags: [...draft.tags],
-    timeMinutes: draft.timeMinutes,
-    energy: draft.energy,
-    dueDate: draft.dueDate,
-    updatedAt: now.toISOString(),
-  }));
+  const timestamp = now.toISOString();
+  const updated = await repository.update(id, (task) => {
+    let completedAt: string | null = null;
+    if (draft.status === "done") {
+      completedAt =
+        task.status === "done" && task.completedAt ? task.completedAt : timestamp;
+    }
+    return {
+      ...task,
+      title: draft.title,
+      tags: [...draft.tags],
+      timeMinutes: draft.timeMinutes,
+      energy: draft.energy,
+      dueDate: draft.dueDate,
+      status: draft.status,
+      completedAt,
+      updatedAt: timestamp,
+    };
+  });
   if (!updated) {
     throw new NotFoundError("Task not found.");
   }

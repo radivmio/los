@@ -30,21 +30,26 @@ beforeEach(() => {
 });
 
 describe("Sidebar", () => {
-  it("shows People, Tasks, Calendar, and Settings links by default", () => {
-    render(<Sidebar />);
+  it("shows Home, People, Tasks, Calendar, and Settings links by default", () => {
+    render(<Sidebar commit="8d8b8ba" />);
 
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const labels = within(nav)
       .getAllByRole("link")
       .map((link) => link.textContent?.trim());
-    expect(labels).toEqual(["People", "Tasks", "Calendar", "Settings"]);
+    expect(labels).toEqual(["Home", "People", "Tasks", "Calendar", "Settings"]);
+    expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    expect(within(nav).getByRole("link", { name: "People" })).toHaveAttribute("href", "/people");
     expect(within(nav).getByRole("link", { name: "Calendar" })).toHaveAttribute(
       "href",
       "/calendar",
     );
-    expect(within(nav).getByRole("link", { name: "People" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute(
       "aria-current",
       "page",
+    );
+    expect(within(nav).getByRole("link", { name: "People" })).not.toHaveAttribute(
+      "aria-current",
     );
     expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute(
       "href",
@@ -52,8 +57,16 @@ describe("Sidebar", () => {
     );
   });
 
+  it("shows only the current commit in the footer", () => {
+    render(<Sidebar commit="abc1234" />);
+
+    expect(screen.getByText("abc1234")).toBeInTheDocument();
+    expect(screen.queryByText(/Scoring follows/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/v0\.1/)).not.toBeInTheDocument();
+  });
+
   it("filters archived features but always keeps Settings", () => {
-    render(<Sidebar hiddenFeatures={["people", "tasks", "calendar"]} />);
+    render(<Sidebar hiddenFeatures={["home", "people", "tasks", "calendar"]} />);
 
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const labels = within(nav)
@@ -65,6 +78,7 @@ describe("Sidebar", () => {
   it("filters only the archived feature", () => {
     render(<Sidebar hiddenFeatures={["tasks"]} />);
 
+    expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Tasks" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Calendar" })).toBeInTheDocument();
@@ -74,6 +88,7 @@ describe("Sidebar", () => {
   it("hides the Calendar link when Calendar is archived", () => {
     render(<Sidebar hiddenFeatures={["calendar"]} />);
 
+    expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tasks" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Calendar" })).not.toBeInTheDocument();
@@ -102,6 +117,14 @@ describe("Sidebar", () => {
       "page",
     );
     expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
+
+    navigation.pathname = "/people";
+    rerender(<Sidebar />);
+    expect(screen.getByRole("link", { name: "People" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
   });
 });
 

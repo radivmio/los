@@ -1,9 +1,9 @@
-import { PeopleClient } from "@/components/PeopleClient";
-import { listPeople } from "@/lib/services/people-service";
+import { SitesClient } from "@/components/SitesClient";
+import { listSites } from "@/lib/services/sites-service";
 
 export const dynamic = "force-dynamic";
 
-export default async function PeoplePage() {
-  const people = await listPeople();
-  return <PeopleClient initialPeople={people} />;
+export default async function HomePage() {
+  const sites = await listSites();
+  return <SitesClient initialSites={sites} />;
 }

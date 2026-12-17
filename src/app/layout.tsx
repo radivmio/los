@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ArchivedFeatureBanner } from "@/components/ArchivedFeatureBanner";
 import { Sidebar } from "@/components/Sidebar";
 import { DEFAULT_WORKSPACE_SETTINGS } from "@/lib/domain/settings";
+import { getCurrentCommit } from "@/lib/git-commit";
 import { getWorkspaceSettings } from "@/lib/services/settings-service";
 import "./globals.css";
 
@@ -41,7 +42,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body>
         <div className="app-shell">
-          <Sidebar hiddenFeatures={hiddenFeatures} />
+          <Sidebar hiddenFeatures={hiddenFeatures} commit={getCurrentCommit()} />
           <main className="app-main">
             <ArchivedFeatureBanner hiddenFeatures={hiddenFeatures} />
             {children}

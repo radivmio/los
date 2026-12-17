@@ -74,10 +74,34 @@ describe("tasks API", () => {
       timeMinutes: 30,
       energy: "medium",
       dueDate: "2026-12-20",
+      status: "open",
+      completedAt: null,
     });
 
     const list = await listTasksRoute();
     await expect(list.json()).resolves.toEqual({ tasks: [task] });
+  });
+
+  it("marks a task done and reopens it through PATCH", async () => {
+    const created = await createTaskRoute(jsonRequest("POST", validTask()));
+    const { task } = await created.json();
+
+    const doneRes = await updateTaskRoute(
+      jsonRequest("PATCH", { ...validTask(), status: "done" }),
+      context(task.id),
+    );
+    expect(doneRes.status).toBe(200);
+    const { task: done } = await doneRes.json();
+    expect(done.status).toBe("done");
+    expect(typeof done.completedAt).toBe("string");
+
+    const openRes = await updateTaskRoute(
+      jsonRequest("PATCH", { ...validTask(), status: "open" }),
+      context(task.id),
+    );
+    const { task: reopened } = await openRes.json();
+    expect(reopened.status).toBe("open");
+    expect(reopened.completedAt).toBeNull();
   });
 
   it("rejects invalid tasks with field errors", async () => {

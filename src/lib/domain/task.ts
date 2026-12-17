@@ -15,6 +15,14 @@ export const ENERGY_LABELS: Record<EnergyLevel, string> = {
   high: "High",
 };
 
+export const TASK_STATUSES = ["open", "done"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  open: "Open",
+  done: "Done",
+};
+
 export interface Task {
   id: string;
   title: string;
@@ -23,6 +31,9 @@ export interface Task {
   energy: EnergyLevel;
   /** Calendar date in YYYY-MM-DD form. */
   dueDate: string;
+  status: TaskStatus;
+  /** ISO timestamp when the task was marked done, otherwise null. */
+  completedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -33,6 +44,7 @@ export interface TaskDraft {
   timeMinutes: number;
   energy: EnergyLevel;
   dueDate: string;
+  status: TaskStatus;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -41,6 +53,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function isEnergyLevel(value: unknown): value is EnergyLevel {
   return typeof value === "string" && (ENERGY_LEVELS as readonly string[]).includes(value);
+}
+
+export function isTaskStatus(value: unknown): value is TaskStatus {
+  return typeof value === "string" && (TASK_STATUSES as readonly string[]).includes(value);
 }
 
 /** Checks for a real calendar date in YYYY-MM-DD form. */
@@ -187,6 +203,17 @@ function parseDueDate(value: unknown, errors: Record<string, string>): string {
   return trimmed;
 }
 
+function parseStatus(value: unknown, errors: Record<string, string>): TaskStatus {
+  if (value === undefined || value === null || value === "") {
+    return "open";
+  }
+  if (!isTaskStatus(value)) {
+    errors.status = "Status must be open or done.";
+    return "open";
+  }
+  return value;
+}
+
 export function parseTaskDraft(input: unknown): TaskDraft {
   const source = isRecord(input) ? input : {};
   const errors: Record<string, string> = {};
@@ -196,11 +223,12 @@ export function parseTaskDraft(input: unknown): TaskDraft {
   const timeMinutes = parseTimeMinutes(source.timeMinutes, errors);
   const energy = parseEnergy(source.energy, errors);
   const dueDate = parseDueDate(source.dueDate, errors);
+  const status = parseStatus(source.status, errors);
 
   if (Object.keys(errors).length > 0) {
     throw new ValidationError(errors);
   }
-  return { title, tags, timeMinutes, energy, dueDate };
+  return { title, tags, timeMinutes, energy, dueDate, status };
 }
 
 /** Inbox order: soonest due date first, then oldest created first. */

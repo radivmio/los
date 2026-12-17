@@ -28,6 +28,8 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     timeMinutes: 30,
     energy: "medium",
     dueDate: "2026-12-18",
+    status: "open",
+    completedAt: null,
     createdAt: "2026-12-17T09:00:00.000Z",
     updatedAt: "2026-12-17T09:00:00.000Z",
     ...overrides,
@@ -169,5 +171,32 @@ describe("CalendarClient", () => {
     });
     expect(day).toHaveTextContent("+2 more");
     expect(day).not.toHaveTextContent("Task 5");
+  });
+
+  it("marks done tasks as done in the grid and agenda", async () => {
+    const user = userEvent.setup();
+    renderCalendar([
+      makeTask({
+        id: "t1",
+        title: "Call the bank",
+        dueDate: "2026-12-18",
+        status: "done",
+        completedAt: "2026-12-18T10:00:00.000Z",
+      }),
+      makeTask({ id: "t2", title: "Pay rent", dueDate: "2026-12-18" }),
+    ]);
+
+    const day = screen.getByRole("gridcell", {
+      name: "Friday, 18 December 2026, 2 entries",
+    });
+    expect(day).toHaveTextContent("Call the bank");
+    expect(day).toHaveTextContent("Pay rent");
+
+    await user.click(day);
+    const agenda = screen.getByRole("list", { name: "Entries for 2026-12-18" });
+    const items = within(agenda).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Call the bank");
+    expect(items[0]).toHaveTextContent("Done");
+    expect(items[1]).not.toHaveTextContent("Done");
   });
 });

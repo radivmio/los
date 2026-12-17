@@ -98,6 +98,8 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     timeMinutes: 30,
     energy: "medium",
     dueDate: "2026-12-20",
+    status: "open",
+    completedAt: null,
     createdAt: "2026-12-17T09:00:00.000Z",
     updatedAt: "2026-12-17T09:00:00.000Z",
     ...overrides,
@@ -111,6 +113,8 @@ function storedDocument(overrides: Record<string, unknown> = {}) {
     timeMinutes: 30,
     energy: "medium",
     dueDate: "2026-12-20",
+    status: "open",
+    completedAt: null,
     createdAt: "2026-12-17T09:00:00.000Z",
     updatedAt: "2026-12-17T09:00:00.000Z",
     ...overrides,
@@ -148,9 +152,31 @@ describe("parseTaskDocument", () => {
     ["text time", storedDocument({ timeMinutes: "30" })],
     ["unknown energy", storedDocument({ energy: "extreme" })],
     ["bad due date", storedDocument({ dueDate: "2026-02-30" })],
+    ["unknown status", storedDocument({ status: "archived" })],
+    ["non-string completedAt", storedDocument({ completedAt: 123 })],
     ["missing timestamps", storedDocument({ createdAt: undefined })],
   ])("rejects %s", (_label, data) => {
     expect(() => parseTaskDocument("doc-1", data)).toThrow(StoreError);
+  });
+
+  it("treats legacy documents without status fields as open", () => {
+    const legacy = storedDocument();
+    delete (legacy as Record<string, unknown>).status;
+    delete (legacy as Record<string, unknown>).completedAt;
+    expect(parseTaskDocument("doc-1", legacy)).toMatchObject({
+      id: "doc-1",
+      status: "open",
+      completedAt: null,
+    });
+  });
+
+  it("parses done tasks with a completion timestamp", () => {
+    const done = parseTaskDocument(
+      "doc-1",
+      storedDocument({ status: "done", completedAt: "2026-12-18T10:00:00.000Z" }),
+    );
+    expect(done.status).toBe("done");
+    expect(done.completedAt).toBe("2026-12-18T10:00:00.000Z");
   });
 
   it("rejects an empty document id", () => {

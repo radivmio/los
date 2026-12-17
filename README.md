@@ -3,9 +3,20 @@
 A personal operating system built with Next.js (App Router), React, and TypeScript, backed
 by Firebase Firestore.
 
-## Feature 1 — People & Role-Fit Evaluation
+## Feature 1 — Home (Most Visited Sites)
 
-Add the people in your life with a **name** and **role**, then evaluate them against the
+`/` is a curated list of the sites you visit most, stored in Firestore:
+
+- Add a site with a **title**, **URL**, and optional **note**; a missing `https://` is
+  filled in automatically and only `http`/`https` URLs are accepted.
+- Sites are sorted alphabetically by title and render as one-click links that open in a new
+  tab, showing the title, display hostname (without `www.`), and note.
+- A quick search filters by title, URL, or note, and each site can be removed.
+
+## Feature 2 — People & Role-Fit Evaluation
+
+`/people` lists the people in your life. Add each with a **name** and **role**, then
+evaluate them against the
 **Teammate Reliability & Role-Fit Rubric** (10 metrics, scored 1–5):
 
 - **Reliability** = average of metrics 1, 2, 3, 5, 8 (Follow-Through, Early Warning, Output
@@ -27,7 +38,7 @@ The rubric's two guardrails are surfaced in the UI:
 - An **overall average** is shown for reference only — role fit is driven by the two
   composites, not a single sum.
 
-## Feature 2 — Tasks Inbox
+## Feature 3 — Tasks Inbox
 
 A lightweight inbox for capturing tasks before sorting them. Every task requires:
 
@@ -39,13 +50,18 @@ A lightweight inbox for capturing tasks before sorting them. Every task requires
 - **Due date** — a real calendar date in `YYYY-MM-DD` form
 
 Tasks are sorted by soonest due date (then oldest created first), can be searched by title
-or tag, and removed once handled. There is no scheduling, project, or completion workflow
-yet — this is only the inbox.
+or tag, and removed once handled.
 
-## Feature 3 — Settings (Hide / Archive Features)
+Tasks also carry a **status**: `open` or `done`. Each task card has a checkbox to mark it
+done or reopen it; done tasks are styled with a struck-through title and a Done chip, and
+the `completedAt` timestamp is set on open → done and cleared on done → open. Status filter
+tabs (**All / Open / Done**) show counts and combine with the search box. Tasks created
+before status existed are treated as `open`.
 
-`/settings` lists every feature (`people`, `tasks`, and `calendar`) with a **Visible /
-Archived** status and an **Archive** / **Restore** button.
+## Feature 4 — Settings (Hide / Archive Features)
+
+`/settings` lists every feature (`home`, `people`, `tasks`, and `calendar`) with a
+**Visible / Archived** status and an **Archive** / **Restore** button.
 
 - Archiving a feature removes its sidebar link and adds an "archived" banner on its pages
   with a link back to Settings.
@@ -55,15 +71,16 @@ Archived** status and an **Archive** / **Restore** button.
 - Changes save immediately via `PUT /api/settings` and refresh the shell so the sidebar
   updates right away.
 
-## Feature 4 — Calendar
+## Feature 5 — Calendar
 
 `/calendar` is a month view that places your tasks on their due dates.
 
 - Fixed 6-week Sunday-first grid with previous/next month navigation and a **Today**
   button; today and the selected day are highlighted.
-- Each day cell shows up to three entries (tinted by energy level) with a "+N more" hint;
-  clicking a day opens an agenda panel with the full list: title, source badge, tags, time
-  needed, energy needed, and a link back to Tasks.
+- Each day cell shows up to three entries (tinted by energy level, struck through when
+  done) with a "+N more" hint; clicking a day opens an agenda panel with the full list:
+  title, source badge, Done chip for completed tasks, tags, time needed, energy needed,
+  and a link back to Tasks.
 - Calendar entries come from a source-agnostic `CalendarEntry` shape
   (`src/lib/domain/calendar.ts`), so future features can contribute entries without
   changing the grid or day panel.
@@ -80,17 +97,21 @@ npm run dev
 
 Open http://localhost:3000.
 
-- `/` — roster: add a person (name + role), search/filter, see evaluation summaries.
+- `/` — Home: curated list of most visited sites; add, search, open, and remove links.
+- `/people` — roster: add a person (name + role), search/filter, see evaluation summaries.
 - `/people/[id]` — edit or remove a person, score the 10 metrics (1–5), record best skill
   and notes, and watch the live preview of the suggested role. Once all 10 metrics are
   scored, every change saves automatically after a short pause (no Save button); the
   evaluation can still be cleared.
 - `/tasks` — task inbox: capture a task with title, tags, time needed, energy needed, and
-  due date; search or filter, and remove tasks.
+  due date; mark tasks done/open, filter by status, search, and remove tasks.
 - `/calendar` — month calendar showing tasks on their due dates, with a selected-day
   agenda.
-- `/settings` — workspace settings: archive or restore the People, Tasks, and Calendar
-  features.
+- `/settings` — workspace settings: archive or restore the Home, People, Tasks, and
+  Calendar features.
+
+The sidebar footer shows only the current git commit short hash (resolved server-side in
+the root layout).
 
 ### API
 
@@ -103,13 +124,18 @@ Open http://localhost:3000.
 | `DELETE` | `/api/people/:id` | Remove a person and their evaluation |
 | `PUT` | `/api/people/:id/evaluation` | Save `{ scores, bestSkill?, notes? }` |
 | `DELETE` | `/api/people/:id/evaluation` | Clear the evaluation |
+| `GET` | `/api/sites` | List sites (sorted by title) |
+| `POST` | `/api/sites` | Create a site `{ title, url, description? }` |
+| `GET` | `/api/sites/:id` | Fetch one site |
+| `PATCH` | `/api/sites/:id` | Update a site |
+| `DELETE` | `/api/sites/:id` | Remove a site |
 | `GET` | `/api/tasks` | List tasks (sorted by due date) |
-| `POST` | `/api/tasks` | Create a task `{ title, tags, timeMinutes, energy, dueDate }` |
+| `POST` | `/api/tasks` | Create a task `{ title, tags, timeMinutes, energy, dueDate, status? }` |
 | `GET` | `/api/tasks/:id` | Fetch one task |
-| `PATCH` | `/api/tasks/:id` | Update a task |
+| `PATCH` | `/api/tasks/:id` | Update a task (including `status`) |
 | `DELETE` | `/api/tasks/:id` | Remove a task |
 | `GET` | `/api/settings` | Fetch workspace settings (defaults to none hidden) |
-| `PUT` | `/api/settings` | Save `{ hiddenFeatures: ("people" \| "tasks")[] }` |
+| `PUT` | `/api/settings` | Save `{ hiddenFeatures: ("home" \| "people" \| "tasks" \| "calendar")[] }` |
 
 Validation failures return `400` with `{ error: { code, message, fields } }`; unknown ids
 return `404` with `{ error: { code: "NOT_FOUND", message } }`.
@@ -158,12 +184,31 @@ Collection: **`tasks`** — one document per task, document id = task id (UUID).
   "timeMinutes": 30,
   "energy": "medium",
   "dueDate": "2026-12-20",
+  "status": "open",
+  "completedAt": null,
   "createdAt": "2026-12-17T09:00:00.000Z",
   "updatedAt": "2026-12-17T09:00:00.000Z"
 }
 ```
 
-Updates and deletes for tasks also run inside Firestore transactions, and malformed task
+`status` is `"open"` or `"done"`; `completedAt` is an ISO timestamp when done, otherwise
+`null`. Older task documents without those fields parse as `open` / `null`. Updates and
+deletes for tasks also run inside Firestore transactions, and malformed task documents fail
+loudly with `StoreError` → `500`.
+
+Collection: **`sites`** — one document per shortcut site, document id = site id (UUID).
+
+```json
+{
+  "title": "YouTube",
+  "url": "https://youtube.com/",
+  "description": "Channels I follow",
+  "createdAt": "2026-12-17T09:00:00.000Z",
+  "updatedAt": "2026-12-17T09:00:00.000Z"
+}
+```
+
+Updates and deletes for sites run inside Firestore transactions, and malformed site
 documents fail loudly with `StoreError` → `500`.
 
 Document: **`settings/workspace`** — one workspace settings document.
@@ -181,8 +226,8 @@ with `StoreError` → `500`.
 
 ### Rules
 
-`firestore.rules` opens the `people`, `tasks`, and `settings` collections (single-user
-project, no Auth), while leaving every other path denied:
+`firestore.rules` opens the `people`, `tasks`, `settings`, and `sites` collections
+(single-user project, no Auth), while leaving every other path denied:
 
 ```
 rules_version = '2';
@@ -197,6 +242,9 @@ service cloud.firestore {
     match /settings/{docId} {
       allow read, write: if true;
     }
+    match /sites/{siteId} {
+      allow read, write: if true;
+    }
   }
 }
 ```
@@ -208,30 +256,36 @@ Firebase CLI from the repo root:
 firebase deploy --only firestore:rules --project los4-99971
 ```
 
-Anyone with the app URL can read and write `people`, `tasks`, and `settings` until stronger
-rules (e.g. App Check or Auth) are added.
+Anyone with the app URL can read and write `people`, `tasks`, `settings`, and `sites`
+until stronger rules (e.g. App Check or Auth) are added.
 
 ## Project layout
 
 ```
 src/
   app/
-    page.tsx                       People roster (server component)
+    page.tsx                       Home — most visited sites (server component)
+    people/page.tsx                People roster (server component)
     people/[id]/page.tsx           Person detail + evaluation (server component)
     tasks/page.tsx                 Tasks inbox (server component)
     calendar/page.tsx              Calendar month view (server component)
     settings/page.tsx              Settings page (server component)
     api/people/...                 People route handlers (REST)
+    api/sites/...                  Sites route handlers (REST)
     api/tasks/...                  Tasks route handlers (REST)
     api/settings/route.ts          Settings route handlers (REST)
-  components/                      Client UI (roster, detail, rubric form, task inbox, calendar, settings)
+  components/                      Client UI (shortcuts, roster, detail, rubric form, task inbox, calendar, settings)
   lib/
     firebase/config.ts             Firebase web config (with env overrides)
     firebase/client.ts             App + Firestore singletons
-    domain/                        Pure rubric math, task validation, calendar grid, settings, errors
+    git-commit.ts                  Current git commit short hash for the sidebar footer
+    domain/                        Pure rubric math, site/task validation, calendar grid, settings, errors
     data/people-repository.ts      PeopleRepository contract + StoreError
     data/firestore-people-repository.ts  Firestore implementation + document parsing
     data/people-store.ts           Process-wide people repository resolver
+    data/sites-repository.ts       SiteRepository contract
+    data/firestore-sites-repository.ts   Firestore implementation + document parsing
+    data/sites-store.ts            Process-wide sites repository resolver
     data/tasks-repository.ts       TaskRepository contract
     data/firestore-tasks-repository.ts   Firestore implementation + document parsing
     data/tasks-store.ts            Process-wide task repository resolver
@@ -239,16 +293,18 @@ src/
     data/firestore-settings-repository.ts Firestore implementation + document parsing
     data/settings-store.ts         Process-wide settings repository resolver
     services/people-service.ts     People use cases over the repository
+    services/sites-service.ts      Site use cases over the repository
     services/tasks-service.ts      Task use cases over the repository
     services/settings-service.ts   Settings use cases over the repository
     client/api-client.ts           Shared JSON fetch wrapper + ApiError
     client/people-api.ts           Typed people fetch wrappers
+    client/sites-api.ts            Typed sites fetch wrappers
     client/tasks-api.ts            Typed task fetch wrappers
     client/settings-api.ts         Typed settings fetch wrapper
     http/api.ts                    JSON body parsing + error-to-response mapping
     format.ts                      Display formatting helpers
   test/support/                    In-memory repositories for tests
-firestore.rules                    Open rules for people, tasks, and settings collections
+firestore.rules                    Open rules for people, sites, tasks, and settings collections
 firebase.json                      Firestore rules/indexes config for the Firebase CLI
 ```
 
@@ -266,15 +322,16 @@ npm run test:watch # Vitest in watch mode
 
 ## Testing
 
-- `src/lib/domain/*.test.ts` — rubric math, thresholds, guardrails, task validation,
-  calendar grid/date helpers, and settings validation.
+- `src/lib/domain/*.test.ts` — rubric math, thresholds, guardrails, site and task
+  validation, calendar grid/date helpers, and settings validation.
 - `src/lib/data/firestore-*-repository.test.ts` — repositories + document parsing against
   a mocked Firestore SDK (fake in-memory documents).
-- `src/lib/services/*-service.test.ts` — people, task, and settings use cases against
+- `src/lib/services/*-service.test.ts` — people, site, task, and settings use cases against
   in-memory repositories.
 - `src/app/api/**/api.test.ts` — route handlers (status codes, error envelopes).
-- `src/components/*.test.tsx` — roster add/search/validation, the full evaluation flow
-  (live preview, autosave, clear, bandwidth guardrail, edit, remove), the task inbox
-  (add, validation, search, remove), the calendar month grid/day agenda, and
-  settings/sidebar/archive banner behavior.
+- `src/components/*.test.tsx` — shortcut sites add/search/remove, roster
+  add/search/validation, the full evaluation flow (live preview, autosave, clear, bandwidth
+  guardrail, edit, remove), the task inbox (add, validation, status completion and filters,
+  search, remove), the calendar month grid/day agenda, and settings/sidebar/archive banner
+  behavior.
 - `src/lib/format.test.ts`, `src/lib/firebase/config.test.ts` — formatting and config.

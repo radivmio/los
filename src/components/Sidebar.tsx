@@ -6,14 +6,17 @@ import type { FeatureId } from "@/lib/domain/settings";
 
 interface SidebarProps {
   hiddenFeatures?: FeatureId[];
+  commit?: string;
 }
 
-export function Sidebar({ hiddenFeatures = [] }: SidebarProps) {
+export function Sidebar({ hiddenFeatures = [], commit = "unknown" }: SidebarProps) {
   const pathname = usePathname();
-  const peopleActive = pathname === "/" || pathname.startsWith("/people");
+  const homeActive = pathname === "/";
+  const peopleActive = pathname === "/people" || pathname.startsWith("/people/");
   const tasksActive = pathname === "/tasks" || pathname.startsWith("/tasks/");
   const calendarActive = pathname === "/calendar" || pathname.startsWith("/calendar/");
   const settingsActive = pathname === "/settings" || pathname.startsWith("/settings/");
+  const homeHidden = hiddenFeatures.includes("home");
   const peopleHidden = hiddenFeatures.includes("people");
   const tasksHidden = hiddenFeatures.includes("tasks");
   const calendarHidden = hiddenFeatures.includes("calendar");
@@ -35,9 +38,32 @@ export function Sidebar({ hiddenFeatures = [] }: SidebarProps) {
 
       <nav className="nav" aria-label="Primary">
         <p className="nav__label">Workspace</p>
-        {!peopleHidden && (
+        {!homeHidden && (
           <Link
             href="/"
+            className={`nav__item${homeActive ? " nav__item--active" : ""}`}
+            aria-current={homeActive ? "page" : undefined}
+          >
+            <svg
+              className="nav__icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3.5 10.5 12 4l8.5 6.5" />
+              <path d="M5.5 9.5V20h13V9.5" />
+              <path d="M10 20v-5h4v5" />
+            </svg>
+            <span>Home</span>
+          </Link>
+        )}
+        {!peopleHidden && (
+          <Link
+            href="/people"
             className={`nav__item${peopleActive ? " nav__item--active" : ""}`}
             aria-current={peopleActive ? "page" : undefined}
           >
@@ -128,10 +154,7 @@ export function Sidebar({ hiddenFeatures = [] }: SidebarProps) {
       </nav>
 
       <div className="sidebar__footer">
-        <p className="sidebar__note">
-          Scoring follows the Teammate Reliability &amp; Role-Fit rubric.
-        </p>
-        <p className="sidebar__version">LifeOS · v0.1</p>
+        <p className="sidebar__version">{commit}</p>
       </div>
     </aside>
   );
