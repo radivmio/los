@@ -115,7 +115,12 @@ the root layout).
 
 Route navigation is tuned for instant feedback: every route has a `loading.tsx` skeleton,
 sidebar links prefetch their destination, visited routes stay cached client-side for a
-short window (`experimental.staleTimes`), and a short fade-in plays on each route change.
+short window (`experimental.staleTimes`), and a short opacity fade plays on each route change.
+
+Visual identity: violet index cards on a lavender desk. Deep-violet catalog-drawer sidebar
+with a marigold active tab, Bricolage Grotesque for display type, Instrument Sans for body,
+and hard ink borders with offset shadows on cards, buttons, and fields. Design tokens live at
+the top of `src/app/globals.css`; the visual-identity overrides sit in one block at the end.
 
 ### API
 

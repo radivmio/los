@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import { ArchivedFeatureBanner } from "@/components/ArchivedFeatureBanner";
 import { Sidebar } from "@/components/Sidebar";
 import { DEFAULT_WORKSPACE_SETTINGS } from "@/lib/domain/settings";
@@ -7,13 +7,13 @@ import { getCurrentCommit } from "@/lib/git-commit";
 import { getWorkspaceSettings } from "@/lib/services/settings-service";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const instrumentSans = Instrument_Sans({
+  variable: "--font-instrument-sans",
   subsets: ["latin"],
 });
 
@@ -39,7 +39,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   }
 
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html lang="en" className={`${bricolage.variable} ${instrumentSans.variable}`}>
       <body>
         <div className="app-shell">
           <Sidebar hiddenFeatures={hiddenFeatures} commit={getCurrentCommit()} />
