@@ -280,6 +280,11 @@ describe("NotesClient", () => {
 
     render(<NotesClient initialNotes={[note]} />);
     await user.click(screen.getByRole("button", { name: /^Remove note:/ }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Yes, remove note",
+      }),
+    );
 
     expect(await screen.findByText("Note removed from the board.")).toBeInTheDocument();
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -301,8 +306,14 @@ describe("NotesClient", () => {
 
     render(<NotesClient initialNotes={[note]} />);
     await user.click(screen.getByRole("button", { name: /^Remove note:/ }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Yes, remove note",
+      }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Note not found.");
     expect(screen.getByText("Call the bank")).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 });

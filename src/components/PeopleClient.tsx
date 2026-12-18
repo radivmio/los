@@ -257,7 +257,9 @@ export function PeopleClient({ initialPeople }: PeopleClientProps) {
                 </label>
                 <input
                   id="people-search"
+                  name="people-search"
                   type="search"
+                  autoComplete="off"
                   placeholder="Search name or role"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}

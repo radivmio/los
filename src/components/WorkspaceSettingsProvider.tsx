@@ -2,8 +2,8 @@
 
 import {
   createContext,
+  use,
   useCallback,
-  useContext,
   useMemo,
   useState,
   type ReactNode,
@@ -64,5 +64,5 @@ export function WorkspaceSettingsProvider({
 
 /** Returns the live shell settings, or null when rendered outside the provider. */
 export function useWorkspaceSettings(): WorkspaceSettingsContextValue | null {
-  return useContext(WorkspaceSettingsContext);
+  return use(WorkspaceSettingsContext);
 }

@@ -156,7 +156,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
     );
   }
 
-  function handleDragStart(event: DragEvent<HTMLSpanElement>, featureId: FeatureId) {
+  function handleDragStart(event: DragEvent<HTMLButtonElement>, featureId: FeatureId) {
     if (busy) {
       event.preventDefault();
       return;
@@ -190,7 +190,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
     }
   }
 
-  function handlePointerDown(event: PointerEvent<HTMLSpanElement>, featureId: FeatureId) {
+  function handlePointerDown(event: PointerEvent<HTMLButtonElement>, featureId: FeatureId) {
     if (busy || event.pointerType === "mouse") {
       return;
     }
@@ -205,7 +205,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
     }
   }
 
-  function handlePointerMove(event: PointerEvent<HTMLSpanElement>) {
+  function handlePointerMove(event: PointerEvent<HTMLButtonElement>) {
     const active = touchDrag.current;
     if (!active || active.pointerId !== event.pointerId) {
       return;
@@ -219,7 +219,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
     }
   }
 
-  function handlePointerUp(event: PointerEvent<HTMLSpanElement>) {
+  function handlePointerUp(event: PointerEvent<HTMLButtonElement>) {
     const active = touchDrag.current;
     if (!active || active.pointerId !== event.pointerId) {
       return;
@@ -234,7 +234,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
     }
   }
 
-  function handlePointerCancel(event: PointerEvent<HTMLSpanElement>) {
+  function handlePointerCancel(event: PointerEvent<HTMLButtonElement>) {
     // Native mouse drags fire pointercancel right after dragstart; only the
     // touch pointer fallback should clear drag state here.
     const active = touchDrag.current;
@@ -244,7 +244,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
     clearDrag();
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLSpanElement>, featureId: FeatureId) {
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, featureId: FeatureId) {
     if (event.key === "ArrowUp") {
       event.preventDefault();
       moveFeatureByStep(featureId, -1);
@@ -302,11 +302,11 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                 onDrop={(event) => handleDrop(event, feature.id)}
               >
                 <div className="settings-row__main">
-                  <span
-                    role="button"
-                    tabIndex={busy ? -1 : 0}
+                  <button
+                    type="button"
                     className="settings-row__handle"
                     draggable={!busy}
+                    disabled={busy}
                     onDragStart={(event) => handleDragStart(event, feature.id)}
                     onDragEnd={clearDrag}
                     onPointerDown={(event) => handlePointerDown(event, feature.id)}
@@ -314,7 +314,6 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                     onPointerUp={handlePointerUp}
                     onPointerCancel={handlePointerCancel}
                     onKeyDown={(event) => handleKeyDown(event, feature.id)}
-                    aria-disabled={busy ? true : undefined}
                     aria-label={`Reorder ${feature.name}. Drag, or press Arrow Up or Arrow Down.`}
                     title="Drag to reorder"
                   >
@@ -332,7 +331,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                       <circle cx="5" cy="16" r="1.6" />
                       <circle cx="11" cy="16" r="1.6" />
                     </svg>
-                  </span>
+                  </button>
                   <div className="settings-row__text">
                     <div className="settings-row__title">
                       <span className="settings-row__position" aria-hidden="true">

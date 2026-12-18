@@ -22,6 +22,7 @@ import {
   type TaskStatus,
 } from "@/lib/domain/task";
 import { formatDate, formatDuration } from "@/lib/format";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 interface TasksClientProps {
   initialTasks: Task[];
@@ -46,6 +47,8 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
   const [submitting, setSubmitting] = useState(false);
   const [query, setQuery] = useState("");
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState<Task | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -180,23 +183,35 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
     }
   }
 
-  async function handleRemove(task: Task) {
+  async function handleRemove(task: Task): Promise<boolean> {
     if (removingId !== null) {
-      return;
+      return false;
     }
     setRemovingId(task.id);
-    setRemoveError(null);
+    setConfirmError(null);
     setStatusMessage(null);
     try {
       await deleteTaskRequest(task.id);
       setTasks((previous) => previous.filter((entry) => entry.id !== task.id));
       setStatusMessage(`${task.title} removed from your inbox.`);
+      return true;
     } catch (error) {
-      setRemoveError(
+      setConfirmError(
         error instanceof ApiError ? error.message : "Could not remove this task. Try again.",
       );
+      return false;
     } finally {
       setRemovingId(null);
+    }
+  }
+
+  async function confirmRemove() {
+    if (!confirmingRemove) {
+      return;
+    }
+    const removed = await handleRemove(confirmingRemove);
+    if (removed) {
+      setConfirmingRemove(null);
     }
   }
 
@@ -269,6 +284,7 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
                 id="task-tags"
                 name="tags"
                 type="text"
+                spellCheck={false}
                 value={tagsInput}
                 onChange={(event) => {
                   setTagsInput(event.target.value);
@@ -304,6 +320,7 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
                   min={TASK_TIME_MINUTES_MIN}
                   max={TASK_TIME_MINUTES_MAX}
                   step={1}
+                  autoComplete="off"
                   value={timeMinutesInput}
                   onChange={(event) => {
                     setTimeMinutesInput(event.target.value);
@@ -360,6 +377,7 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
                 id="task-due-date"
                 name="dueDate"
                 type="date"
+                autoComplete="off"
                 value={dueDate}
                 onChange={(event) => {
                   setDueDate(event.target.value);
@@ -401,7 +419,9 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
                 </label>
                 <input
                   id="tasks-search"
+                  name="task-search"
                   type="search"
+                  autoComplete="off"
                   placeholder="Search title or tag"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
@@ -506,7 +526,11 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
                     <button
                       type="button"
                       className="btn btn-ghost btn-ghost--danger btn-sm"
-                      onClick={() => handleRemove(task)}
+                      onClick={() => {
+                        setConfirmError(null);
+                        setStatusMessage(null);
+                        setConfirmingRemove(task);
+                      }}
                       disabled={removingId === task.id}
                       aria-label={`Remove ${task.title}`}
                     >
@@ -547,6 +571,22 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
           )}
         </section>
       </div>
+
+      {confirmingRemove && (
+        <ConfirmDialog
+          title={`Remove ${confirmingRemove.title}?`}
+          description="This removes the task from your inbox. It cannot be undone."
+          confirmLabel={`Yes, remove ${confirmingRemove.title}`}
+          busyLabel="Removing…"
+          busy={removingId === confirmingRemove.id}
+          error={confirmError}
+          onConfirm={() => void confirmRemove()}
+          onCancel={() => {
+            setConfirmingRemove(null);
+            setConfirmError(null);
+          }}
+        />
+      )}
     </div>
   );
 }

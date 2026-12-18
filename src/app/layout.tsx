@@ -51,6 +51,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${bricolage.variable} ${instrumentSans.variable}`}>
       <body>
+        <a className="skip-link" href="#main-content">
+          Skip to main content
+        </a>
         <WorkspaceSettingsProvider
           hiddenFeatures={hiddenFeatures}
           featureOrder={featureOrder}
@@ -62,7 +65,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               branch={getCurrentBranch()}
               commit={getCurrentCommit()}
             />
-            <main className="app-main">
+            <main id="main-content" className="app-main" tabIndex={-1}>
               <ArchivedFeatureBanner hiddenFeatures={hiddenFeatures} />
               {children}
             </main>

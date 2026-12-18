@@ -148,6 +148,23 @@ standard 640 / 768 / 1024 / 1280 / 1440 breakpoints, a wrapping top nav on phone
 single-row nav on tablets, compact calendar cells below 480px, 44px touch targets on coarse
 pointers, and 16px form inputs to prevent mobile zoom.
 
+### Project skills
+
+`.opencode/skills/` contains the project skills used to build and review LifeOS:
+
+- `vercel/` — combined Vercel skill covering the Web Interface Guidelines, React/Next.js
+  best practices, and React composition patterns. The bundled references live in
+  `.opencode/skills/vercel/references/`: `web-interface-guidelines.md` (pinned Vercel
+  snapshot, commit `434b7f91364665f2f733b310ec54809bf8f37937`), `react-best-practices.md`,
+  and `composition-patterns.md`.
+- `frontend-design/` and `responsive-ui/` — visual direction and responsive layout rules.
+
+The UI applies that guidance with a skip-to-content link and focusable `<main>` landmark,
+native `<button>` drag handles in Settings, React 19 `use()` context reads, accessible
+confirmation dialogs for destructive removals, and touch/typography CSS safeguards
+(`touch-action: manipulation`, balanced headings, tabular numerals, modal scroll
+containment).
+
 ### API
 
 | Method | Path | Purpose |
@@ -323,6 +340,7 @@ Anyone with the app URL can read and write `people`, `tasks`, `notes`, `settings
 ## Project layout
 
 ```
+.opencode/skills/vercel/            Combined Vercel skill + bundled UI/React references
 src/
   app/
     page.tsx                       Shortcuts - most visited sites (server component)
@@ -405,3 +423,5 @@ npm run test:watch # Vitest in watch mode
   search, remove), sticky notes (add, inline edit, remove, search, validation), the
   calendar month grid/day agenda, and settings/sidebar/archive banner behavior.
 - `src/lib/format.test.ts`, `src/lib/firebase/config.test.ts` — formatting and config.
+- `src/app/design.test.ts` — visual identity, responsive breakpoints, skip link, touch and
+  typography safeguards, and confirmation dialog styles.

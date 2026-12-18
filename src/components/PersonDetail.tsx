@@ -16,6 +16,7 @@ import { assess, type Assessment } from "@/lib/domain/rubric";
 import { formatDate } from "@/lib/format";
 import { AssessmentPanel } from "./AssessmentPanel";
 import { Avatar } from "./Avatar";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { EvaluationForm, type DraftState } from "./EvaluationForm";
 import { RubricReference } from "./RubricReference";
 
@@ -195,6 +196,7 @@ export function PersonDetail({ person: initialPerson }: PersonDetailProps) {
               id="edit-name"
               name="name"
               type="text"
+              autoComplete="off"
               value={editName}
               onChange={(event) => {
                 setEditName(event.target.value);
@@ -221,6 +223,7 @@ export function PersonDetail({ person: initialPerson }: PersonDetailProps) {
               id="edit-role"
               name="role"
               type="text"
+              autoComplete="off"
               value={editRole}
               onChange={(event) => {
                 setEditRole(event.target.value);
@@ -263,45 +266,19 @@ export function PersonDetail({ person: initialPerson }: PersonDetailProps) {
       )}
 
       {confirmingDelete && (
-        <div
-          className="card confirm"
-          role="alertdialog"
-          aria-labelledby="confirm-title"
-          aria-describedby="confirm-desc"
-        >
-          <div>
-            <h2 id="confirm-title">Remove {person.name}?</h2>
-            <p id="confirm-desc">
-              This deletes their details and any saved evaluation. It cannot be undone.
-            </p>
-            {deleteError && (
-              <p className="form-alert" role="alert">
-                {deleteError}
-              </p>
-            )}
-          </div>
-          <div className="confirm__actions">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => {
-                setConfirmingDelete(false);
-                setDeleteError(null);
-              }}
-              disabled={deleting}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              onClick={handleDelete}
-              disabled={deleting}
-            >
-              {deleting ? "Removing…" : `Yes, remove ${person.name}`}
-            </button>
-          </div>
-        </div>
+        <ConfirmDialog
+          title={`Remove ${person.name}?`}
+          description="This deletes their details and any saved evaluation. It cannot be undone."
+          confirmLabel={`Yes, remove ${person.name}`}
+          busyLabel="Removing…"
+          busy={deleting}
+          error={deleteError}
+          onConfirm={() => void handleDelete()}
+          onCancel={() => {
+            setConfirmingDelete(false);
+            setDeleteError(null);
+          }}
+        />
       )}
 
       <div className="detail-grid">

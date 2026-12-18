@@ -17,6 +17,7 @@ import {
   type StickyNote,
 } from "@/lib/domain/note";
 import { avatarTone, formatDate } from "@/lib/format";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 interface NotesClientProps {
   initialNotes: StickyNote[];
@@ -41,7 +42,8 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
   const [submitting, setSubmitting] = useState(false);
   const [query, setQuery] = useState("");
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [boardError, setBoardError] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState<StickyNote | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState("");
   const [editTags, setEditTags] = useState("");
@@ -101,7 +103,7 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
     }
     setFormError(null);
     setStatusMessage(null);
-    setBoardError(null);
+    setRemoveError(null);
 
     let draft;
     try {
@@ -143,7 +145,7 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
     setEditTags(note.tags.join(", "));
     setEditErrors({});
     setEditError(null);
-    setBoardError(null);
+    setRemoveError(null);
     setStatusMessage(null);
   }
 
@@ -161,7 +163,7 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
       return;
     }
     setEditError(null);
-    setBoardError(null);
+    setRemoveError(null);
     setStatusMessage(null);
 
     let draft;
@@ -197,12 +199,12 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
     }
   }
 
-  async function handleRemove(note: StickyNote) {
+  async function handleRemove(note: StickyNote): Promise<boolean> {
     if (removingId !== null) {
-      return;
+      return false;
     }
     setRemovingId(note.id);
-    setBoardError(null);
+    setRemoveError(null);
     setStatusMessage(null);
     try {
       await deleteNoteRequest(note.id);
@@ -211,12 +213,24 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
         cancelEdit();
       }
       setStatusMessage("Note removed from the board.");
+      return true;
     } catch (error) {
-      setBoardError(
+      setRemoveError(
         error instanceof ApiError ? error.message : "Could not remove this note. Try again.",
       );
+      return false;
     } finally {
       setRemovingId(null);
+    }
+  }
+
+  async function confirmRemove() {
+    if (!confirmingRemove) {
+      return;
+    }
+    const removed = await handleRemove(confirmingRemove);
+    if (removed) {
+      setConfirmingRemove(null);
     }
   }
 
@@ -283,6 +297,7 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
                 id="note-tags"
                 name="tags"
                 type="text"
+                spellCheck={false}
                 value={tagsInput}
                 onChange={(event) => {
                   setTagsInput(event.target.value);
@@ -330,7 +345,9 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
                 </label>
                 <input
                   id="notes-search"
+                  name="notes-search"
                   type="search"
+                  autoComplete="off"
                   placeholder="Search text or tag"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
@@ -338,12 +355,6 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
               </div>
             )}
           </div>
-
-          {boardError && (
-            <p className="form-alert inbox-alert" role="alert">
-              {boardError}
-            </p>
-          )}
 
           {notes.length === 0 ? (
             <div className="card empty">
@@ -406,6 +417,7 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
                             id={`note-edit-tags-${note.id}`}
                             name="editTags"
                             type="text"
+                            spellCheck={false}
                             value={editTags}
                             onChange={(event) => {
                               setEditTags(event.target.value);
@@ -480,7 +492,11 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
                             <button
                               type="button"
                               className="btn btn-ghost btn-ghost--danger btn-sm"
-                              onClick={() => handleRemove(note)}
+                              onClick={() => {
+                                setRemoveError(null);
+                                setStatusMessage(null);
+                                setConfirmingRemove(note);
+                              }}
                               disabled={removingId === note.id}
                               aria-label={`Remove note: ${preview}`}
                             >
@@ -497,6 +513,22 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
           )}
         </section>
       </div>
+
+      {confirmingRemove && (
+        <ConfirmDialog
+          title="Remove note?"
+          description="This removes the note from your board. It cannot be undone."
+          confirmLabel="Yes, remove note"
+          busyLabel="Removing…"
+          busy={removingId === confirmingRemove.id}
+          error={removeError}
+          onConfirm={() => void confirmRemove()}
+          onCancel={() => {
+            setConfirmingRemove(null);
+            setRemoveError(null);
+          }}
+        />
+      )}
     </div>
   );
 }

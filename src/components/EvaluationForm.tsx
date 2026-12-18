@@ -337,6 +337,7 @@ export function EvaluationForm({
               id="best-skill"
               name="bestSkill"
               type="text"
+              autoComplete="off"
               value={bestSkill}
               onChange={(event) => {
                 setBestSkill(event.target.value);

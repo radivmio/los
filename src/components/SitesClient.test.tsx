@@ -186,6 +186,20 @@ describe("SitesClient", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Remove GitHub" }));
+    const confirmDialog = screen.getByRole("alertdialog");
+    expect(
+      within(confirmDialog).getByRole("heading", { name: "Remove GitHub?" }),
+    ).toBeInTheDocument();
+    await user.click(within(confirmDialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Remove GitHub" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Yes, remove GitHub",
+      }),
+    );
     expect(await screen.findByText("GitHub removed from your shortcuts.")).toBeInTheDocument();
     expect(screen.queryByText("GitHub")).not.toBeInTheDocument();
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -193,8 +207,14 @@ describe("SitesClient", () => {
     expect(init.method).toBe("DELETE");
 
     await user.click(screen.getByRole("button", { name: "Remove YouTube" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Yes, remove YouTube",
+      }),
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent("Site not found.");
     expect(screen.getByText("YouTube")).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
   it("submits with the keyboard via the form", async () => {

@@ -13,6 +13,7 @@ import {
   type Site,
 } from "@/lib/domain/site";
 import { getInitials } from "@/lib/format";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 interface SitesClientProps {
   initialSites: Site[];
@@ -33,6 +34,7 @@ export function SitesClient({ initialSites }: SitesClientProps) {
   const [submitting, setSubmitting] = useState(false);
   const [query, setQuery] = useState("");
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState<Site | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
@@ -112,9 +114,9 @@ export function SitesClient({ initialSites }: SitesClientProps) {
     }
   }
 
-  async function handleRemove(site: Site) {
+  async function handleRemove(site: Site): Promise<boolean> {
     if (removingId !== null) {
-      return;
+      return false;
     }
     setRemovingId(site.id);
     setRemoveError(null);
@@ -123,12 +125,24 @@ export function SitesClient({ initialSites }: SitesClientProps) {
       await deleteSiteRequest(site.id);
       setSites((previous) => previous.filter((entry) => entry.id !== site.id));
       setStatusMessage(`${site.title} removed from your shortcuts.`);
+      return true;
     } catch (error) {
       setRemoveError(
         error instanceof ApiError ? error.message : "Could not remove this site. Try again.",
       );
+      return false;
     } finally {
       setRemovingId(null);
+    }
+  }
+
+  async function confirmRemove() {
+    if (!confirmingRemove) {
+      return;
+    }
+    const removed = await handleRemove(confirmingRemove);
+    if (removed) {
+      setConfirmingRemove(null);
     }
   }
 
@@ -197,6 +211,7 @@ export function SitesClient({ initialSites }: SitesClientProps) {
                 name="url"
                 type="text"
                 inputMode="url"
+                spellCheck={false}
                 value={url}
                 onChange={(event) => {
                   setUrl(event.target.value);
@@ -268,7 +283,9 @@ export function SitesClient({ initialSites }: SitesClientProps) {
                 </label>
                 <input
                   id="sites-search"
+                  name="site-search"
                   type="search"
+                  autoComplete="off"
                   placeholder="Search title, URL, or note"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
@@ -276,12 +293,6 @@ export function SitesClient({ initialSites }: SitesClientProps) {
               </div>
             )}
           </div>
-
-          {removeError && (
-            <p className="form-alert inbox-alert" role="alert">
-              {removeError}
-            </p>
-          )}
 
           {sites.length === 0 ? (
             <div className="card empty">
@@ -323,7 +334,11 @@ export function SitesClient({ initialSites }: SitesClientProps) {
                   <button
                     type="button"
                     className="btn btn-ghost btn-ghost--danger btn-sm site-card__remove"
-                    onClick={() => handleRemove(site)}
+                    onClick={() => {
+                      setRemoveError(null);
+                      setStatusMessage(null);
+                      setConfirmingRemove(site);
+                    }}
                     disabled={removingId === site.id}
                     aria-label={`Remove ${site.title}`}
                   >
@@ -335,6 +350,22 @@ export function SitesClient({ initialSites }: SitesClientProps) {
           )}
         </section>
       </div>
+
+      {confirmingRemove && (
+        <ConfirmDialog
+          title={`Remove ${confirmingRemove.title}?`}
+          description="This removes the shortcut from your list. It cannot be undone."
+          confirmLabel={`Yes, remove ${confirmingRemove.title}`}
+          busyLabel="Removing..."
+          busy={removingId === confirmingRemove.id}
+          error={removeError}
+          onConfirm={() => void confirmRemove()}
+          onCancel={() => {
+            setConfirmingRemove(null);
+            setRemoveError(null);
+          }}
+        />
+      )}
     </div>
   );
 }

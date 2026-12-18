@@ -36,6 +36,26 @@ describe("LifeOS visual identity", () => {
   it("respects reduced motion", () => {
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
   });
+
+  it("adds a skip link and focusable main landmark", () => {
+    expect(layout).toContain('<a className="skip-link" href="#main-content">');
+    expect(layout).toContain('<main id="main-content" className="app-main" tabIndex={-1}>');
+    expect(css).toContain(".skip-link {\n  position: fixed;");
+    expect(css).toMatch(/\.skip-link:focus-visible \{\n  transform: translateY\(0\);/);
+  });
+
+  it("hardens touch, headings, and numeric readouts", () => {
+    expect(css).toContain("touch-action: manipulation;");
+    expect(css).toContain("-webkit-tap-highlight-color:");
+    expect(css).toContain("h1,\nh2,\nh3 {\n  text-wrap: balance;\n}");
+    expect(css).toContain("font-variant-numeric: tabular-nums;");
+  });
+
+  it("styles the confirmation dialog backdrop and modal card", () => {
+    expect(css).toContain(".confirm-backdrop {\n  position: fixed;");
+    expect(css).toContain("overscroll-behavior: contain;");
+    expect(css).toContain(".confirm--modal {\n  width: min(460px, 100%);");
+  });
 });
 
 describe("responsive layout", () => {

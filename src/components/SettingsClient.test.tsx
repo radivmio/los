@@ -121,6 +121,11 @@ describe("SettingsClient", () => {
       [...container.querySelectorAll(".settings-row__position")].map((node) => node.textContent),
     ).toEqual(["1", "2", "3", "4", "5"]);
     expect(screen.getAllByRole("button", { name: /^Reorder .* Drag/ })).toHaveLength(5);
+    const handles = screen.getAllByRole("button", { name: /^Reorder .* Drag/ });
+    for (const handle of handles) {
+      expect(handle.tagName).toBe("BUTTON");
+      expect(handle).toHaveAttribute("type", "button");
+    }
     expect(screen.queryByRole("button", { name: /Move .* (up|down)/i })).not.toBeInTheDocument();
   });
 
@@ -464,8 +469,7 @@ describe("SettingsClient", () => {
     expect(screen.getByRole("button", { name: "Archive Tasks" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Archive Tasks" })).toHaveTextContent("Archiving…");
     expect(screen.getByRole("button", { name: "Archive People" })).toBeDisabled();
-    expect(handleFor("people")).toHaveAttribute("aria-disabled", "true");
-    expect(handleFor("people")).toHaveAttribute("tabindex", "-1");
+    expect(handleFor("people")).toBeDisabled();
 
     resolveFetch(
       Response.json({

@@ -239,6 +239,11 @@ describe("TasksClient", () => {
 
     render(<TasksClient initialTasks={[task]} />);
     await user.click(screen.getByRole("button", { name: "Remove Call the bank" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Yes, remove Call the bank",
+      }),
+    );
 
     expect(await screen.findByText("Call the bank removed from your inbox.")).toBeInTheDocument();
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -260,9 +265,15 @@ describe("TasksClient", () => {
 
     render(<TasksClient initialTasks={[task]} />);
     await user.click(screen.getByRole("button", { name: "Remove Call the bank" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Yes, remove Call the bank",
+      }),
+    );
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Task not found.");
     expect(screen.getByText("Call the bank")).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
   it("marks a task done, shows the done state, and reopens it", async () => {
