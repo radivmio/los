@@ -41,7 +41,7 @@ beforeEach(() => {
 
 describe("currentAppVersion", () => {
   it("reads the normalized version from package.json", () => {
-    expect(currentAppVersion()).toBe("0.1.0");
+    expect(currentAppVersion()).toBe("0.1.1");
   });
 });
 
@@ -67,7 +67,7 @@ describe("checkForUpdates", () => {
 
     expect(result).toEqual({
       status: "update-available",
-      currentVersion: "0.1.0",
+      currentVersion: "0.1.1",
       latestVersion: "0.2.0",
       releaseUrl: "https://github.com/radivmio/los/releases/tag/v0.2.0",
       publishedAt: "2026-12-18T09:00:00.000Z",
@@ -78,21 +78,21 @@ describe("checkForUpdates", () => {
     expect(calls[0].url).toBe("https://api.github.com/repos/radivmio/los/releases/latest");
     const headers = calls[0].init?.headers as Record<string, string>;
     expect(headers.Accept).toBe("application/vnd.github+json");
-    expect(headers["User-Agent"]).toBe("LifeOS/0.1.0");
+    expect(headers["User-Agent"]).toBe("LifeOS/0.1.1");
     expect(headers.Authorization).toBeUndefined();
     expect(calls[0].init?.cache).toBe("no-store");
   });
 
   it("reports up-to-date when the running version matches or leads the release", async () => {
-    const same = stubFetch(jsonResponse(releasePayload({ tag_name: "v0.1.0" })));
+    const same = stubFetch(jsonResponse(releasePayload({ tag_name: "v0.1.1" })));
     await expect(
       checkForUpdates({ fetchImpl: same.fetchImpl, now: () => NOW, useCache: false }),
-    ).resolves.toMatchObject({ status: "up-to-date", currentVersion: "0.1.0", latestVersion: "0.1.0" });
+    ).resolves.toMatchObject({ status: "up-to-date", currentVersion: "0.1.1", latestVersion: "0.1.1" });
 
     const ahead = stubFetch(jsonResponse(releasePayload({ tag_name: "0.0.9" })));
     await expect(
       checkForUpdates({ fetchImpl: ahead.fetchImpl, now: () => NOW, useCache: false }),
-    ).resolves.toMatchObject({ status: "up-to-date", currentVersion: "0.1.0", latestVersion: "0.0.9" });
+    ).resolves.toMatchObject({ status: "up-to-date", currentVersion: "0.1.1", latestVersion: "0.0.9" });
   });
 
   it("sends the token when one is configured", async () => {
@@ -110,7 +110,7 @@ describe("checkForUpdates", () => {
       checkForUpdates({ fetchImpl, now: () => NOW, useCache: false }),
     ).resolves.toEqual({
       status: "no-release",
-      currentVersion: "0.1.0",
+      currentVersion: "0.1.1",
       checkedAt: "2026-12-18T12:00:00.000Z",
     });
   });
@@ -119,7 +119,7 @@ describe("checkForUpdates", () => {
     const { fetchImpl } = stubFetch(jsonResponse(releasePayload({ tag_name: "first-drop" })));
 
     await expect(checkForUpdates({ fetchImpl, now: () => NOW, useCache: false })).resolves.toMatchObject(
-      { status: "no-release", currentVersion: "0.1.0" },
+      { status: "no-release", currentVersion: "0.1.1" },
     );
   });
 
@@ -127,7 +127,7 @@ describe("checkForUpdates", () => {
     for (const status of [403, 429]) {
       const { fetchImpl } = stubFetch(jsonResponse({ message: "rate limited" }, status));
       const result = await checkForUpdates({ fetchImpl, now: () => NOW, useCache: false });
-      expect(result).toMatchObject({ status: "error", currentVersion: "0.1.0" });
+      expect(result).toMatchObject({ status: "error", currentVersion: "0.1.1" });
       expect(result.status === "error" && result.message).toMatch(/rate-limiting/);
     }
   });

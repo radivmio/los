@@ -1,6 +1,6 @@
 {
   "name": "lifeos",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "main": "dist-electron/main.js",
   "scripts": {
@@ -49,12 +49,7 @@
       "dist-electron/**/*",
       "package.json"
     ],
-    "extraResources": [
-      {
-        "from": ".next/standalone",
-        "to": "app"
-      }
-    ],
+    "afterPack": "scripts/after-pack.mjs",
     "win": {
       "target": "nsis"
     },

@@ -31,11 +31,18 @@ async function startServer(): Promise<RunningServer> {
     stdio: ["ignore", "pipe", "pipe"],
   });
 
+  const stderrTail: string[] = [];
+
   child.stdout?.on("data", (chunk: Buffer) => {
     process.stdout.write(`[lifeos] ${chunk.toString()}`);
   });
   child.stderr?.on("data", (chunk: Buffer) => {
-    process.stderr.write(`[lifeos] ${chunk.toString()}`);
+    const text = chunk.toString();
+    process.stderr.write(`[lifeos] ${text}`);
+    stderrTail.push(text);
+    if (stderrTail.length > 8) {
+      stderrTail.shift();
+    }
   });
 
   const origin = `http://${SERVER_HOST}:${port}`;
@@ -44,7 +51,11 @@ async function startServer(): Promise<RunningServer> {
     await waitForServer(origin);
   } catch (error) {
     child.kill();
-    throw error;
+    const detail = error instanceof Error ? error.message : String(error);
+    const serverOutput = stderrTail.join("").trim();
+    throw new Error(
+      serverOutput.length > 0 ? `${detail}\n\n${serverOutput}` : detail,
+    );
   }
 
   return {
@@ -139,7 +150,7 @@ function reportStartupFailure(error: unknown): void {
   const detail = error instanceof Error ? error.message : String(error);
   dialog.showErrorBox(
     "LifeOS could not start",
-    `${detail}\n\nThe bundled server did not come up. Run "npm run electron:prepare" to regenerate .next/standalone.`,
+    `${detail}\n\nReinstall LifeOS from the latest release and try again.`,
   );
   void shutdown(1);
 }

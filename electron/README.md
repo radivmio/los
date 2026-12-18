@@ -40,8 +40,11 @@ your package manager skipped Electron's postinstall binary download.
 `package.json` → `build` config:
 
 - `files`: `dist-electron/**/*` + `package.json`
-- `extraResources`: `.next/standalone` → `app/` (i.e.
-  `resources/app/server.js`)
+- `afterPack`: `scripts/after-pack.mjs` copies `.next/standalone` (including its
+  root `node_modules`) into `resources/app/`, replacing the folder. It cannot
+  use `extraResources` because electron-builder filters out a root-level
+  `node_modules` directory from copied resource folders, which leaves the
+  packaged `server.js` unable to resolve `next`.
 - Windows NSIS, macOS DMG, Linux AppImage
 
 `resolveServerEntry` picks `.next/standalone/server.js` while unpackaged and
