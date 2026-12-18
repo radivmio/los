@@ -13,6 +13,8 @@ import {
   shiftMonth,
   taskEntries,
   toDateKey,
+  weekDaysForDate,
+  weekRangeLabel,
   type CalendarEntry,
 } from "./calendar";
 import type { Task } from "./task";
@@ -71,6 +73,42 @@ describe("calendar dates", () => {
     expect(monthOfDate(new Date(2026, 11, 17))).toEqual({ year: 2026, month: 11 });
     expect(isSameMonth({ year: 2026, month: 11 }, { year: 2026, month: 11 })).toBe(true);
     expect(isSameMonth({ year: 2026, month: 11 }, { year: 2027, month: 11 })).toBe(false);
+  });
+
+  it("builds the Sunday-first week containing a date", () => {
+    const days = weekDaysForDate(new Date(2026, 11, 18));
+    expect(days).toHaveLength(7);
+    expect(days.map((day) => day.dateKey)).toEqual([
+      "2026-12-13",
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+    ]);
+    expect(days.map((day) => day.weekday)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(days.map((day) => day.day)).toEqual([13, 14, 15, 16, 17, 18, 19]);
+  });
+
+  it("rolls a week across month and year boundaries", () => {
+    const days = weekDaysForDate(new Date(2026, 11, 31));
+    expect(days[0].dateKey).toBe("2026-12-27");
+    expect(days[6].dateKey).toBe("2027-01-02");
+    expect(days[3].day).toBe(30);
+    expect(days[4].day).toBe(31);
+    expect(days[5].day).toBe(1);
+    expect(days[6].day).toBe(2);
+  });
+
+  it("labels a week range for same-month and cross-month weeks", () => {
+    expect(
+      weekRangeLabel(weekDaysForDate(new Date(2026, 11, 18))),
+    ).toBe("13–19 December 2026");
+    expect(
+      weekRangeLabel(weekDaysForDate(new Date(2026, 11, 31))),
+    ).toBe("27 December 2026 – 2 January 2027");
+    expect(weekRangeLabel([])).toBe("");
   });
 });
 

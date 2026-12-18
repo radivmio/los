@@ -39,25 +39,25 @@ function navLabels(): (string | undefined)[] {
 }
 
 describe("Sidebar", () => {
-  it("shows Shortcuts, People, Tasks, Sticky notes, Calendar, and Settings links by default", () => {
+  it("shows Home, People, Tasks, Sticky notes, Calendar, and Settings links by default", () => {
     render(<Sidebar commit="8d8b8ba" />);
 
     const nav = screen.getByRole("navigation", { name: "Primary" });
     expect(navLabels()).toEqual([
-      "Shortcuts",
+      "Home",
       "People",
       "Tasks",
       "Sticky notes",
       "Calendar",
       "Settings",
     ]);
-    expect(within(nav).getByRole("link", { name: "Shortcuts" })).toHaveAttribute("href", "/");
+    expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
     expect(within(nav).getByRole("link", { name: "People" })).toHaveAttribute("href", "/people");
     expect(within(nav).getByRole("link", { name: "Calendar" })).toHaveAttribute(
       "href",
       "/calendar",
     );
-    expect(within(nav).getByRole("link", { name: "Shortcuts" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -77,7 +77,7 @@ describe("Sidebar", () => {
       "Calendar",
       "Tasks",
       "People",
-      "Shortcuts",
+      "Home",
       "Sticky notes",
       "Settings",
     ]);
@@ -89,28 +89,29 @@ describe("Sidebar", () => {
     expect(navLabels()).toEqual([
       "Tasks",
       "Calendar",
-      "Shortcuts",
+      "Home",
       "People",
       "Sticky notes",
       "Settings",
     ]);
   });
 
-  it("uses a lightning bolt for the Shortcuts icon instead of a house", () => {
+  it("uses a four-tile grid icon for Home", () => {
     render(<Sidebar />);
 
-    const link = screen.getByRole("link", { name: "Shortcuts" });
+    const link = screen.getByRole("link", { name: "Home" });
     const icon = link.querySelector("svg");
     expect(icon).not.toBeNull();
-    expect(icon?.innerHTML).toContain("M13 2.5 5 13.5h5.8L10.2 21.5 19 10.5h-5.8L13 2.5z");
-    expect(icon?.innerHTML).not.toContain("M3.5 10.5 12 4l8.5 6.5");
+    expect(icon?.innerHTML).toContain('<rect x="3.5" y="3.5" width="7" height="7" rx="1.5">');
+    expect(icon?.innerHTML).toContain('<rect x="13.5" y="13.5" width="7" height="7" rx="1.5">');
+    expect(icon?.innerHTML).not.toContain("M13 2.5 5 13.5h5.8L10.2 21.5 19 10.5h-5.8L13 2.5z");
   });
 
   it("keeps accessible names on every link when the tablet layout collapses labels", () => {
     render(<Sidebar />);
 
     const nav = screen.getByRole("navigation", { name: "Primary" });
-    for (const label of ["Shortcuts", "People", "Tasks", "Sticky notes", "Calendar", "Settings"]) {
+    for (const label of ["Home", "People", "Tasks", "Sticky notes", "Calendar", "Settings"]) {
       const link = within(nav).getByRole("link", { name: label });
       expect(link).toHaveAttribute("aria-label", label);
       expect(link.querySelector(".nav__item-label")).toHaveTextContent(label);
@@ -175,7 +176,7 @@ describe("Sidebar", () => {
   it("filters only the archived feature", () => {
     render(<Sidebar hiddenFeatures={["tasks"]} />);
 
-    expect(screen.getByRole("link", { name: "Shortcuts" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Tasks" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Calendar" })).toBeInTheDocument();
@@ -187,7 +188,7 @@ describe("Sidebar", () => {
 
     expect(navLabels()).toEqual([
       "Calendar",
-      "Shortcuts",
+      "Home",
       "People",
       "Sticky notes",
       "Settings",
@@ -197,7 +198,7 @@ describe("Sidebar", () => {
   it("hides the Calendar link when Calendar is archived", () => {
     render(<Sidebar hiddenFeatures={["calendar"]} />);
 
-    expect(screen.getByRole("link", { name: "Shortcuts" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tasks" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Calendar" })).not.toBeInTheDocument();
@@ -233,7 +234,15 @@ describe("Sidebar", () => {
       "aria-current",
       "page",
     );
-    expect(screen.getByRole("link", { name: "Shortcuts" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+
+    navigation.pathname = "/shortcuts";
+    rerender(<Sidebar />);
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "People" })).not.toHaveAttribute("aria-current");
   });
 });
 

@@ -17,6 +17,15 @@ export interface CalendarDay {
   weekday: number;
 }
 
+export interface CalendarWeekDay {
+  /** Calendar date in YYYY-MM-DD form. */
+  dateKey: string;
+  /** Day of the month (1-31). */
+  day: number;
+  /** 0 = Sunday ... 6 = Saturday. */
+  weekday: number;
+}
+
 /**
  * One item placed on the calendar. Tasks are the first source; future features
  * can contribute entries without changing the grid or the day panel.
@@ -150,6 +159,53 @@ export function buildMonthGrid(month: CalendarMonth): CalendarDay[][] {
     weeks.push(week);
   }
   return weeks;
+}
+
+/** Builds the Sunday-first week containing a local Date. */
+export function weekDaysForDate(date: Date): CalendarWeekDay[] {
+  const start = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() - date.getDay(),
+  );
+  const days: CalendarWeekDay[] = [];
+  for (let weekday = 0; weekday < 7; weekday += 1) {
+    const current = new Date(
+      start.getFullYear(),
+      start.getMonth(),
+      start.getDate() + weekday,
+    );
+    days.push({
+      dateKey: dateKeyFromDate(current),
+      day: current.getDate(),
+      weekday,
+    });
+  }
+  return days;
+}
+
+/** "13\u201319 December 2026" or a fully qualified cross-month range. */
+export function weekRangeLabel(days: readonly CalendarWeekDay[]): string {
+  if (days.length === 0) {
+    return "";
+  }
+  const first = parseDateKey(days[0].dateKey);
+  const last = parseDateKey(days[days.length - 1].dateKey);
+  if (!first || !last) {
+    return "";
+  }
+  const format = (year: number, month: number, day: number) =>
+    new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(year, month, day)));
+  const endLabel = format(last.year, last.month, last.day);
+  if (first.year === last.year && first.month === last.month) {
+    return `${first.day}\u2013${endLabel}`;
+  }
+  return `${format(first.year, first.month, first.day)} \u2013 ${endLabel}`;
 }
 
 /** Maps tasks onto their due dates so the calendar can show them. */

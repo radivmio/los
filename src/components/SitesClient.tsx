@@ -7,20 +7,21 @@ import {
   SITE_DESCRIPTION_MAX_LENGTH,
   SITE_TITLE_MAX_LENGTH,
   SITE_URL_MAX_LENGTH,
-  compareSitesByTitle,
+  compareSitesByVisits,
   parseSiteDraft,
   siteHostname,
   type Site,
 } from "@/lib/domain/site";
 import { getInitials } from "@/lib/format";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { TrackedSiteLink } from "./TrackedSiteLink";
 
 interface SitesClientProps {
   initialSites: Site[];
 }
 
 function sortSites(sites: Site[]): Site[] {
-  return [...sites].sort(compareSitesByTitle);
+  return [...sites].sort(compareSitesByVisits);
 }
 
 export function SitesClient({ initialSites }: SitesClientProps) {
@@ -45,6 +46,11 @@ export function SitesClient({ initialSites }: SitesClientProps) {
     }
     return hosts.size;
   }, [sites]);
+
+  const totalVisits = useMemo(
+    () => sites.reduce((sum, site) => sum + site.visits, 0),
+    [sites],
+  );
 
   const filteredSites = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -153,8 +159,8 @@ export function SitesClient({ initialSites }: SitesClientProps) {
           <p className="eyebrow">Shortcuts</p>
           <h1>Shortcuts</h1>
           <p className="page-subtitle">
-            Your curated list of most visited sites. One click away, with a quick search
-            when the list grows.
+            Your curated list of most visited sites. Open one in a new tab and the
+            visit is counted; search keeps the list quick when it grows.
           </p>
         </div>
         <div className="stat-strip" aria-label="Shortcuts summary">
@@ -165,6 +171,12 @@ export function SitesClient({ initialSites }: SitesClientProps) {
           <div className="stat">
             <span className="stat__value">{hostCount}</span>
             <span className="stat__label">{hostCount === 1 ? "domain" : "domains"}</span>
+          </div>
+          <div className="stat">
+            <span className="stat__value">{totalVisits}</span>
+            <span className="stat__label">
+              {totalVisits === 1 ? "visit" : "visits"}
+            </span>
           </div>
         </div>
       </header>
@@ -314,23 +326,19 @@ export function SitesClient({ initialSites }: SitesClientProps) {
             <ul className="site-list" aria-label="Shortcut sites">
               {filteredSites.map((site) => (
                 <li key={site.id} className="card site-card">
-                  <a
-                    className="site-card__link"
-                    href={site.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <TrackedSiteLink site={site} className="site-card__link">
                     <span className="site-card__icon" aria-hidden="true">
                       {getInitials(site.title)}
                     </span>
                     <span className="site-card__body">
                       <span className="site-card__title">{site.title}</span>
                       <span className="site-card__host">{siteHostname(site.url)}</span>
-                      {site.description.length > 0 && (
-                        <span className="site-card__description">{site.description}</span>
-                      )}
+                      <span className="site-card__description">
+                        {site.visits} {site.visits === 1 ? "visit" : "visits"}
+                        {site.description.length > 0 ? ` \u00b7 ${site.description}` : ""}
+                      </span>
                     </span>
-                  </a>
+                  </TrackedSiteLink>
                   <button
                     type="button"
                     className="btn btn-ghost btn-ghost--danger btn-sm site-card__remove"

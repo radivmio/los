@@ -165,7 +165,7 @@ describe("WorkspaceSettingsProvider", () => {
 
     expect(await screen.findByText("Tasks moved to position 2.")).toBeInTheDocument();
     expect(navLabels()).toEqual([
-      "Shortcuts",
+      "Home",
       "Tasks",
       "People",
       "Sticky notes",

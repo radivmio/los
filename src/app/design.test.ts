@@ -139,6 +139,30 @@ describe("responsive layout", () => {
   });
 });
 
+describe("home dashboard", () => {
+  it("lays out shortcuts and tasks in two columns that collapse on phones", () => {
+    expect(css).toContain(
+      ".home-layout {\n  display: grid;\n  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);",
+    );
+    expect(css).toContain(
+      ".home-week__days {\n  display: grid;\n  grid-template-columns: repeat(7, minmax(0, 1fr));",
+    );
+    expect(css).toContain(
+      "@media (max-width: 767px) {\n  .home-layout {\n    grid-template-columns: minmax(0, 1fr);",
+    );
+    expect(css).toContain(
+      ".home-week-day {\n    display: grid;\n    grid-template-columns: 78px minmax(0, 1fr);",
+    );
+  });
+
+  it("styles shortcut focus, today highlight, and done tasks", () => {
+    expect(css).toContain(".home-shortcut__link:focus-visible {");
+    expect(css).toContain(".home-week-day--today {");
+    expect(css).toMatch(/\.home-task--done \.home-task__title \{[\s\S]*?text-decoration: line-through;/);
+    expect(css).toMatch(/\.home-week-entry--done \{[\s\S]*?text-decoration: line-through;/);
+  });
+});
+
 describe("calendar agenda + sticky note cards", () => {
   it("gives each agenda task its own energy-toned card with section dividers", () => {
     expect(css).toContain(".calendar-agenda__item--low {");

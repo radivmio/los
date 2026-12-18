@@ -33,6 +33,8 @@ describe("sites service", () => {
       title: "YouTube",
       url: "https://youtube.com/",
       description: "Channels",
+      visits: 0,
+      lastVisitedAt: null,
       createdAt: "2026-12-17T09:00:00.000Z",
       updatedAt: "2026-12-17T09:00:00.000Z",
     });
@@ -91,6 +93,72 @@ describe("sites service", () => {
     });
     await expect(
       sites.updateSite("missing", siteInput(), new Date(), repository),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("records visits without changing updatedAt or other fields", async () => {
+    const created = await sites.createSite(
+      siteInput(),
+      new Date("2026-12-17T09:00:00.000Z"),
+      repository,
+    );
+
+    const first = await sites.recordSiteVisit(
+      created.id,
+      new Date("2026-12-18T08:00:00.000Z"),
+      repository,
+    );
+    expect(first).toMatchObject({
+      id: created.id,
+      title: "YouTube",
+      visits: 1,
+      lastVisitedAt: "2026-12-18T08:00:00.000Z",
+      createdAt: "2026-12-17T09:00:00.000Z",
+      updatedAt: "2026-12-17T09:00:00.000Z",
+    });
+
+    const second = await sites.recordSiteVisit(
+      created.id,
+      new Date("2026-12-18T09:30:00.000Z"),
+      repository,
+    );
+    expect(second).toMatchObject({
+      visits: 2,
+      lastVisitedAt: "2026-12-18T09:30:00.000Z",
+      updatedAt: "2026-12-17T09:00:00.000Z",
+    });
+    await expect(repository.get(created.id)).resolves.toEqual(second);
+  });
+
+  it("keeps visit history when a site is edited", async () => {
+    const created = await sites.createSite(
+      siteInput(),
+      new Date("2026-12-17T09:00:00.000Z"),
+      repository,
+    );
+    await sites.recordSiteVisit(
+      created.id,
+      new Date("2026-12-18T08:00:00.000Z"),
+      repository,
+    );
+
+    const updated = await sites.updateSite(
+      created.id,
+      siteInput({ title: "YouTube Music" }),
+      new Date("2026-12-18T10:00:00.000Z"),
+      repository,
+    );
+    expect(updated).toMatchObject({
+      title: "YouTube Music",
+      visits: 1,
+      lastVisitedAt: "2026-12-18T08:00:00.000Z",
+      updatedAt: "2026-12-18T10:00:00.000Z",
+    });
+  });
+
+  it("throws NotFound when recording a visit to a missing site", async () => {
+    await expect(
+      sites.recordSiteVisit("missing", new Date("2026-12-18T08:00:00.000Z"), repository),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 

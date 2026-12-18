@@ -4,6 +4,7 @@ import {
   SITE_DESCRIPTION_MAX_LENGTH,
   SITE_TITLE_MAX_LENGTH,
   compareSitesByTitle,
+  compareSitesByVisits,
   normalizeSiteUrl,
   parseSiteDraft,
   siteHostname,
@@ -99,6 +100,8 @@ describe("site domain", () => {
       title,
       url: `https://${title.toLowerCase()}.com/`,
       description: "",
+      visits: 0,
+      lastVisitedAt: null,
       createdAt: "2026-12-17T09:00:00.000Z",
       updatedAt: "2026-12-17T09:00:00.000Z",
     });
@@ -106,5 +109,45 @@ describe("site domain", () => {
       .sort(compareSitesByTitle)
       .map((entry) => entry.title);
     expect(sorted).toEqual(["GitHub", "reddit", "youtube"]);
+  });
+
+  it("sorts sites by visits, then most recent visit, then title", () => {
+    const site = (overrides: Partial<Site>): Site => ({
+      id: overrides.id ?? "s",
+      title: overrides.title ?? "Site",
+      url: "https://example.com/",
+      description: "",
+      visits: 0,
+      lastVisitedAt: null,
+      createdAt: "2026-12-17T09:00:00.000Z",
+      updatedAt: "2026-12-17T09:00:00.000Z",
+      ...overrides,
+    });
+    const sorted = [
+      site({ id: "1", title: "Alpha", visits: 2 }),
+      site({ id: "2", title: "Beta", visits: 7 }),
+      site({
+        id: "3",
+        title: "Gamma",
+        visits: 2,
+        lastVisitedAt: "2026-12-18T10:00:00.000Z",
+      }),
+      site({
+        id: "4",
+        title: "Delta",
+        visits: 2,
+        lastVisitedAt: "2026-12-18T09:00:00.000Z",
+      }),
+      site({
+        id: "5",
+        title: "Epsilon",
+        visits: 2,
+        lastVisitedAt: "2026-12-18T10:00:00.000Z",
+      }),
+      site({ id: "6", title: "Zeta", visits: 2, lastVisitedAt: "not-a-date" }),
+    ]
+      .sort(compareSitesByVisits)
+      .map((entry) => entry.id);
+    expect(sorted).toEqual(["2", "5", "3", "4", "1", "6"]);
   });
 });

@@ -23,6 +23,8 @@ describe("settings domain", () => {
       "calendar",
     ]);
     expect(featureForPath("/")).toMatchObject({ id: "home" });
+    expect(featureForPath("/shortcuts")).toMatchObject({ id: "home" });
+    expect(featureForPath("/shortcuts/new")).toMatchObject({ id: "home" });
     expect(featureForPath("/people")).toMatchObject({ id: "people" });
     expect(featureForPath("/people/abc")).toMatchObject({ id: "people" });
     expect(featureForPath("/tasks")).toMatchObject({ id: "tasks" });
@@ -34,8 +36,8 @@ describe("settings domain", () => {
     expect(featureForPath("/settings")).toBeNull();
   });
 
-  it("labels the root feature Shortcuts", () => {
-    expect(FEATURES.find((feature) => feature.id === "home")?.name).toBe("Shortcuts");
+  it("labels the root feature Home", () => {
+    expect(FEATURES.find((feature) => feature.id === "home")?.name).toBe("Home");
   });
 
   it("recognizes feature ids", () => {

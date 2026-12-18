@@ -17,11 +17,11 @@ export interface FeatureDefinition {
 export const FEATURES: readonly FeatureDefinition[] = [
   {
     id: "home",
-    name: "Shortcuts",
-    description: "Curated list of your most visited sites.",
+    name: "Home",
+    description: "Top shortcuts, tasks due today, and this week's calendar.",
     href: "/",
     exactPaths: ["/"],
-    matchPrefixes: [],
+    matchPrefixes: ["/shortcuts"],
   },
   {
     id: "people",

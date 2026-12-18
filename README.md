@@ -3,15 +3,22 @@
 A personal operating system built with Next.js (App Router), React, and TypeScript, backed
 by Firebase Firestore.
 
-## Feature 1 — Shortcuts (Most Visited Sites)
+## Feature 1 — Home Dashboard & Shortcuts (Most Visited Sites)
 
-`/` is a curated list of the sites you visit most, stored in Firestore:
+`/` is a home dashboard backed by Firestore data:
 
-- Add a site with a **title**, **URL**, and optional **note**; a missing `https://` is
-  filled in automatically and only `http`/`https` URLs are accepted.
-- Sites are sorted alphabetically by title and render as one-click links that open in a new
-  tab, showing the title, display hostname (without `www.`), and note.
-- A quick search filters by title, URL, or note, and each site can be removed.
+- **Top shortcuts** — up to five shortcuts ordered by recorded visit count (then most
+  recent visit, then title), each showing its visit total and opening in a new tab.
+- **Today's tasks** — tasks due on the current date, open ones first, with done styling.
+- **This week** — the current Sunday-first 7-day calendar with today highlighted and up
+  to three task entries per day (plus a `+N more` hint).
+- Header stats summarize total visits, open tasks due today, and calendar entries this week.
+
+`/shortcuts` manages the shortcut list: add a site with a **title**, **URL**, and optional
+**note** (a missing `https://` is filled in automatically; only `http`/`https` URLs are
+accepted), search by title, URL, or note, open a shortcut, or remove one. Every shortcut
+open records a visit through `POST /api/sites/:id/visit`, which increments `visits` and
+updates `lastVisitedAt` inside a Firestore transaction without touching `updatedAt`.
 
 ## Feature 2 — People & Role-Fit Evaluation
 
@@ -60,7 +67,7 @@ before status existed are treated as `open`.
 
 ## Feature 4 — Settings (Reorder / Hide Features)
 
-`/settings` lists every feature (`home` → displayed as **Shortcuts**, `people`, `tasks`,
+`/settings` lists every feature (`home` → displayed as **Home**, `people`, `tasks`,
 `notes` → displayed as **Sticky notes**, and `calendar`) with a **Visible / Archived** status,
 **Archive** / **Restore** buttons, and drag handles to set the sidebar order.
 
@@ -116,7 +123,8 @@ npm run dev
 
 Open http://localhost:3000.
 
-- `/` — Shortcuts: curated list of most visited sites; add, search, open, and remove links.
+- `/` — Home dashboard: top-used shortcuts, tasks due today, and this week's calendar.
+- `/shortcuts` — Shortcuts manager: list sorted by visits; add, search, open, and remove links.
 - `/people` — roster: add a person (name + role), search/filter, see evaluation summaries.
 - `/people/[id]` — edit or remove a person, score the 10 metrics (1–5), record best skill
   and notes, and watch the live preview of the suggested role. Once all 10 metrics are
@@ -129,7 +137,7 @@ Open http://localhost:3000.
 - `/calendar` — month calendar showing tasks on their due dates, with a selected-day
   agenda.
 - `/settings` — workspace settings: reorder features in the sidebar, and archive or
-  restore Shortcuts, People, Tasks, Sticky notes, and Calendar.
+  restore Home, People, Tasks, Sticky notes, and Calendar.
 
 The sidebar footer shows the current git branch above the git commit short hash (both
 resolved server-side in the root layout).
@@ -181,6 +189,7 @@ containment).
 | `GET` | `/api/sites/:id` | Fetch one site |
 | `PATCH` | `/api/sites/:id` | Update a site |
 | `DELETE` | `/api/sites/:id` | Remove a site |
+| `POST` | `/api/sites/:id/visit` | Record a shortcut visit (`visits + 1`, updates `lastVisitedAt`) |
 | `GET` | `/api/tasks` | List tasks (sorted by due date) |
 | `POST` | `/api/tasks` | Create a task `{ title, tags, timeMinutes, energy, dueDate, status? }` |
 | `GET` | `/api/tasks/:id` | Fetch one task |
@@ -275,13 +284,16 @@ Collection: **`sites`** — one document per shortcut site, document id = site i
   "title": "YouTube",
   "url": "https://youtube.com/",
   "description": "Channels I follow",
+  "visits": 3,
+  "lastVisitedAt": "2026-12-18T09:00:00.000Z",
   "createdAt": "2026-12-17T09:00:00.000Z",
   "updatedAt": "2026-12-17T09:00:00.000Z"
 }
 ```
 
 Updates and deletes for sites run inside Firestore transactions, and malformed site
-documents fail loudly with `StoreError` → `500`.
+documents fail loudly with `StoreError` → `500`. Legacy site documents without `visits` /
+`lastVisitedAt` parse as `0` / `null`; visit recording leaves `updatedAt` untouched.
 
 Document: **`settings/workspace`** — one workspace settings document.
 
@@ -343,7 +355,8 @@ Anyone with the app URL can read and write `people`, `tasks`, `notes`, `settings
 .opencode/skills/vercel/            Combined Vercel skill + bundled UI/React references
 src/
   app/
-    page.tsx                       Shortcuts - most visited sites (server component)
+    page.tsx                       Home dashboard - top shortcuts, today's tasks, week (server component)
+    shortcuts/page.tsx             Shortcuts manager (server component)
     people/page.tsx                People roster (server component)
     people/[id]/page.tsx           Person detail + evaluation (server component)
     tasks/page.tsx                 Tasks inbox (server component)
@@ -351,16 +364,16 @@ src/
     calendar/page.tsx              Calendar month view (server component)
     settings/page.tsx              Settings page (server component)
     api/people/...                 People route handlers (REST)
-    api/sites/...                  Sites route handlers (REST)
+    api/sites/...                  Sites route handlers (REST, including visit recording)
     api/tasks/...                  Tasks route handlers (REST)
     api/notes/...                  Sticky notes route handlers (REST)
     api/settings/route.ts          Settings route handlers (REST)
-  components/                      Client UI (shortcuts, roster, detail, rubric form, task inbox, sticky notes, calendar, settings)
+  components/                      Client UI (home dashboard, shortcuts, roster, detail, rubric form, task inbox, sticky notes, calendar, settings)
   lib/
     firebase/config.ts             Firebase web config (with env overrides)
     firebase/client.ts             App + Firestore singletons
     git-commit.ts                  Current git branch and commit hash for the sidebar footer
-    domain/                        Pure rubric math, site/task/note validation, shared tag parsing, calendar grid, settings, errors
+    domain/                        Pure rubric math, site/task/note validation, shared tag parsing, calendar grid, home selection, settings, errors
     domain/tags.ts                 Shared tag normalization rules for tasks and sticky notes
     data/people-repository.ts      PeopleRepository contract + StoreError
     data/firestore-people-repository.ts  Firestore implementation + document parsing
@@ -410,14 +423,16 @@ npm run test:watch # Vitest in watch mode
 ## Testing
 
 - `src/lib/domain/*.test.ts` — rubric math, thresholds, guardrails, site, task, and
-  sticky-note validation, shared tag rules, calendar grid/date helpers, and settings
-  validation.
+  sticky-note validation, shared tag rules, calendar grid/date/week helpers, home
+  top-shortcut and today-task selectors, and settings validation.
 - `src/lib/data/firestore-*-repository.test.ts` — repositories + document parsing against
   a mocked Firestore SDK (fake in-memory documents).
 - `src/lib/services/*-service.test.ts` — people, site, task, sticky-note, and settings use
   cases against in-memory repositories.
 - `src/app/api/**/api.test.ts` — route handlers (status codes, error envelopes).
-- `src/components/*.test.tsx` — shortcut sites add/search/remove, roster
+- `src/components/*.test.tsx` — home dashboard (top shortcuts, today's tasks, week strip,
+  empty states, tracked opens), tracked shortcut links, shortcut sites add/search/remove,
+  roster
   add/search/validation, the full evaluation flow (live preview, autosave, clear, bandwidth
   guardrail, edit, remove), the task inbox (add, validation, status completion and filters,
   search, remove), sticky notes (add, inline edit, remove, search, validation), the

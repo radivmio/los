@@ -15,6 +15,14 @@ export async function createSiteRequest(input: SiteDraft): Promise<Site> {
   return body.site;
 }
 
+export async function recordSiteVisitRequest(id: string): Promise<Site> {
+  const body = await request<{ site: Site }>(`${siteUrl(id)}/visit`, {
+    method: "POST",
+    keepalive: true,
+  });
+  return body.site;
+}
+
 export async function updateSiteRequest(id: string, input: SiteDraft): Promise<Site> {
   const body = await request<{ site: Site }>(siteUrl(id), {
     method: "PATCH",

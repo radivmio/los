@@ -9,6 +9,10 @@ export interface Site {
   title: string;
   url: string;
   description: string;
+  /** Total shortcut opens recorded for this site. */
+  visits: number;
+  /** ISO timestamp of the most recent recorded open, or null. */
+  lastVisitedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -121,4 +125,24 @@ export function siteHostname(url: string): string {
 
 export function compareSitesByTitle(a: Site, b: Site): number {
   return a.title.localeCompare(b.title, undefined, { sensitivity: "base" });
+}
+
+function lastVisitedTime(site: Site): number {
+  if (!site.lastVisitedAt) {
+    return 0;
+  }
+  const time = Date.parse(site.lastVisitedAt);
+  return Number.isNaN(time) ? 0 : time;
+}
+
+/** Most-opened shortcuts first, then most recently opened, then title. */
+export function compareSitesByVisits(a: Site, b: Site): number {
+  if (a.visits !== b.visits) {
+    return b.visits - a.visits;
+  }
+  const recency = lastVisitedTime(b) - lastVisitedTime(a);
+  if (recency !== 0) {
+    return recency;
+  }
+  return compareSitesByTitle(a, b);
 }

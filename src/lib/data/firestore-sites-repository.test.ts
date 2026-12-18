@@ -97,6 +97,8 @@ function makeSite(overrides: Partial<Site> = {}): Site {
     title: "YouTube",
     url: "https://youtube.com/",
     description: "Channels",
+    visits: 0,
+    lastVisitedAt: null,
     createdAt: "2026-12-17T09:00:00.000Z",
     updatedAt: "2026-12-17T09:00:00.000Z",
     ...overrides,
@@ -126,6 +128,26 @@ describe("parseSiteDocument", () => {
     expect(parseSiteDocument("s1", storedDocument())).toEqual(makeSite());
   });
 
+  it("defaults legacy documents without visit fields to zero visits", () => {
+    const parsed = parseSiteDocument("s1", storedDocument());
+    expect(parsed.visits).toBe(0);
+    expect(parsed.lastVisitedAt).toBeNull();
+  });
+
+  it("parses explicit visit counts and timestamps", () => {
+    expect(
+      parseSiteDocument(
+        "s1",
+        storedDocument({
+          visits: 4,
+          lastVisitedAt: "2026-12-18T10:00:00.000Z",
+        }),
+      ),
+    ).toEqual(
+      makeSite({ visits: 4, lastVisitedAt: "2026-12-18T10:00:00.000Z" }),
+    );
+  });
+
   it.each([
     ["empty id", "", storedDocument()],
     ["non-object data", "s1", "nope"],
@@ -133,6 +155,10 @@ describe("parseSiteDocument", () => {
     ["empty title", "s1", storedDocument({ title: "  " })],
     ["overlong url", "s1", storedDocument({ url: "x".repeat(501) })],
     ["non-string description", "s1", storedDocument({ description: 42 })],
+    ["negative visits", "s1", storedDocument({ visits: -1 })],
+    ["fractional visits", "s1", storedDocument({ visits: 1.5 })],
+    ["string visits", "s1", storedDocument({ visits: "3" })],
+    ["non-string lastVisitedAt", "s1", storedDocument({ lastVisitedAt: 42 })],
     ["missing timestamps", "s1", storedDocument({ createdAt: undefined })],
   ])("rejects %s", (_label, id, data) => {
     expect(() => parseSiteDocument(id, data)).toThrow(StoreError);
@@ -153,10 +179,20 @@ describe("FirestoreSiteRepository", () => {
     const updated = await repository.update("s1", (current) => ({
       ...current,
       title: "YouTube Music",
+      visits: current.visits + 1,
+      lastVisitedAt: "2026-12-18T09:00:00.000Z",
       updatedAt: "2026-12-18T09:00:00.000Z",
     }));
-    expect(updated).toMatchObject({ title: "YouTube Music" });
-    expect(await repository.get("s1")).toMatchObject({ title: "YouTube Music" });
+    expect(updated).toMatchObject({
+      title: "YouTube Music",
+      visits: 1,
+      lastVisitedAt: "2026-12-18T09:00:00.000Z",
+    });
+    expect(await repository.get("s1")).toMatchObject({
+      title: "YouTube Music",
+      visits: 1,
+      lastVisitedAt: "2026-12-18T09:00:00.000Z",
+    });
     expect(await repository.update("missing", (current) => current)).toBeNull();
 
     expect(await repository.remove("s1")).toBe(true);

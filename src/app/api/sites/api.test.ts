@@ -7,6 +7,7 @@ import {
   GET as getSiteRoute,
   PATCH as updateSiteRoute,
 } from "./[id]/route";
+import { POST as recordSiteVisitRoute } from "./[id]/visit/route";
 
 const mocks = vi.hoisted(() => ({
   repository: null as SiteRepository | null,
@@ -62,6 +63,8 @@ describe("sites API", () => {
       title: "YouTube",
       url: "https://youtube.com/",
       description: "Channels",
+      visits: 0,
+      lastVisitedAt: null,
     });
 
     const list = await listSitesRoute();
@@ -113,6 +116,45 @@ describe("sites API", () => {
     );
     expect(missing.status).toBe(404);
     await expect(missing.json()).resolves.toMatchObject({
+      error: { code: "NOT_FOUND", message: "Site not found." },
+    });
+  });
+
+  it("records visits and returns the updated site", async () => {
+    const created = await createSiteRoute(jsonRequest("POST", validSite()));
+    const { site } = await created.json();
+
+    const first = await recordSiteVisitRoute(
+      new Request("http://localhost/api/sites", { method: "POST" }),
+      context(site.id),
+    );
+    expect(first.status).toBe(200);
+    const firstBody = await first.json();
+    expect(firstBody.site).toMatchObject({ id: site.id, visits: 1 });
+    expect(typeof firstBody.site.lastVisitedAt).toBe("string");
+    expect(firstBody.site.updatedAt).toBe(site.updatedAt);
+
+    const second = await recordSiteVisitRoute(
+      new Request("http://localhost/api/sites", { method: "POST" }),
+      context(site.id),
+    );
+    const secondBody = await second.json();
+    expect(secondBody.site).toMatchObject({ id: site.id, visits: 2 });
+
+    const fetched = await getSiteRoute(
+      new Request("http://localhost/api/sites"),
+      context(site.id),
+    );
+    await expect(fetched.json()).resolves.toEqual({ site: secondBody.site });
+  });
+
+  it("returns 404 when recording a visit for an unknown site", async () => {
+    const response = await recordSiteVisitRoute(
+      new Request("http://localhost/api/sites", { method: "POST" }),
+      context("missing"),
+    );
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({
       error: { code: "NOT_FOUND", message: "Site not found." },
     });
   });

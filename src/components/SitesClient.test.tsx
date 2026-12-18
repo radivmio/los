@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Site } from "@/lib/domain/site";
@@ -18,6 +18,8 @@ function makeSite(overrides: Partial<Site> = {}): Site {
     title: "YouTube",
     url: "https://youtube.com/",
     description: "Channels",
+    visits: 0,
+    lastVisitedAt: null,
     createdAt: "2026-12-17T09:00:00.000Z",
     updatedAt: "2026-12-17T09:00:00.000Z",
     ...overrides,
@@ -64,6 +66,62 @@ describe("SitesClient", () => {
     const summary = screen.getByLabelText("Shortcuts summary");
     expect(summary).toHaveTextContent(/2\s*sites/i);
     expect(summary).toHaveTextContent(/2\s*domains/i);
+  });
+
+  it("sorts shortcuts by visits and shows visit counts", () => {
+    const low = makeSite({ id: "s1", title: "Alpha", visits: 1 });
+    const high = makeSite({
+      id: "s2",
+      title: "Zeta",
+      url: "https://zeta.example.com/",
+      visits: 9,
+      lastVisitedAt: "2026-12-18T09:00:00.000Z",
+    });
+    const midA = makeSite({
+      id: "s3",
+      title: "Mid A",
+      visits: 4,
+      lastVisitedAt: "2026-12-18T09:00:00.000Z",
+    });
+    const midB = makeSite({
+      id: "s4",
+      title: "Mid B",
+      visits: 4,
+      lastVisitedAt: "2026-12-18T10:00:00.000Z",
+    });
+    render(<SitesClient initialSites={[low, high, midA, midB]} />);
+
+    const list = screen.getByRole("list", { name: "Shortcut sites" });
+    const items = within(list).getAllByRole("listitem");
+    expect(
+      items.map(
+        (item) => within(item).getByRole("link").querySelector(".site-card__title")?.textContent,
+      ),
+    ).toEqual(["Zeta", "Mid B", "Mid A", "Alpha"]);
+    expect(items[0]).toHaveTextContent("9 visits");
+    expect(items[0]).toHaveTextContent("zeta.example.com");
+    expect(items[3]).toHaveTextContent("1 visit");
+
+    const summary = screen.getByLabelText("Shortcuts summary");
+    expect(summary).toHaveTextContent(/18\s*visits/i);
+  });
+
+  it("records a visit when a shortcut is opened", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ site: makeSite({ id: "s1", title: "YouTube", visits: 3 }) }),
+    );
+    render(
+      <SitesClient initialSites={[makeSite({ id: "s1", title: "YouTube", visits: 2 })]} />,
+    );
+
+    fireEvent.click(screen.getByRole("link", { name: /YouTube/ }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/sites/s1/visit");
+    expect(init.method).toBe("POST");
+    expect(init.keepalive).toBe(true);
   });
 
   it("filters sites by title, url, or note", async () => {

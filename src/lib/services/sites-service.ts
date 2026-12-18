@@ -41,6 +41,8 @@ export async function createSite(
     title: draft.title,
     url: draft.url,
     description: draft.description,
+    visits: 0,
+    lastVisitedAt: null,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
@@ -60,6 +62,23 @@ export async function updateSite(
     url: draft.url,
     description: draft.description,
     updatedAt: now.toISOString(),
+  }));
+  if (!updated) {
+    throw new NotFoundError("Site not found.");
+  }
+  return updated;
+}
+
+export async function recordSiteVisit(
+  id: string,
+  now: Date = new Date(),
+  repository: SiteRepository = getSiteRepository(),
+): Promise<Site> {
+  const visitedAt = now.toISOString();
+  const updated = await repository.update(id, (site) => ({
+    ...site,
+    visits: site.visits + 1,
+    lastVisitedAt: visitedAt,
   }));
   if (!updated) {
     throw new NotFoundError("Site not found.");

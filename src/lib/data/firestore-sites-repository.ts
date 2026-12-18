@@ -32,6 +32,9 @@ export function parseSiteDocument(id: string, data: unknown): Site {
     throw new StoreError("Unexpected site document: expected an object with an id.");
   }
   const { title, url, description, createdAt, updatedAt } = data;
+  const visits = data.visits === undefined ? 0 : data.visits;
+  const lastVisitedAt =
+    data.lastVisitedAt === undefined ? null : data.lastVisitedAt;
   if (
     typeof title !== "string" ||
     title.trim().length === 0 ||
@@ -41,15 +44,19 @@ export function parseSiteDocument(id: string, data: unknown): Site {
     url.length > SITE_URL_MAX_LENGTH ||
     typeof description !== "string" ||
     description.length > SITE_DESCRIPTION_MAX_LENGTH ||
+    typeof visits !== "number" ||
+    !Number.isSafeInteger(visits) ||
+    visits < 0 ||
+    (lastVisitedAt !== null && typeof lastVisitedAt !== "string") ||
     typeof createdAt !== "string" ||
     typeof updatedAt !== "string"
   ) {
     throw new StoreError(
-      `Unexpected document shape for ${SITES_COLLECTION}/${id}: title, url, description, createdAt, and updatedAt are invalid.`,
+      `Unexpected document shape for ${SITES_COLLECTION}/${id}: title, url, description, visits, lastVisitedAt, createdAt, and updatedAt are invalid.`,
     );
   }
 
-  return { id, title, url, description, createdAt, updatedAt };
+  return { id, title, url, description, visits, lastVisitedAt, createdAt, updatedAt };
 }
 
 function siteFields(site: Site) {
@@ -57,6 +64,8 @@ function siteFields(site: Site) {
     title: site.title,
     url: site.url,
     description: site.description,
+    visits: site.visits,
+    lastVisitedAt: site.lastVisitedAt,
     createdAt: site.createdAt,
     updatedAt: site.updatedAt,
   };
