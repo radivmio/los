@@ -235,6 +235,39 @@ describe("SettingsClient", () => {
     expect(rowNames(container)).toEqual(["Shortcuts", "Tasks", "People", "Calendar"]);
   });
 
+  it("keeps the drag alive when a native drag fires pointercancel", async () => {
+    const reordered = ["people", "home", "tasks", "calendar"];
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        settings: {
+          hiddenFeatures: [],
+          featureOrder: reordered,
+          updatedAt: "2026-12-17T12:00:00.000Z",
+        },
+      }),
+    );
+
+    const { container } = render(<SettingsClient initialSettings={initial()} />);
+    const dataTransfer = makeDataTransfer();
+    const handle = handleFor("people");
+    fireEvent.dragStart(handle, { dataTransfer });
+    // Chrome fires pointercancel on the source immediately after dragstart.
+    fireEvent.pointerCancel(handle, { pointerType: "mouse", pointerId: 1 });
+    const homeRow = rowFor(container, "home");
+    fireEvent.dragOver(homeRow, { dataTransfer });
+    expect(homeRow.className).toContain("settings-row--drop-target");
+    fireEvent.drop(homeRow, { dataTransfer });
+    fireEvent.dragEnd(handle, { dataTransfer });
+
+    expect(await screen.findByText("People moved to position 1.")).toBeInTheDocument();
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      hiddenFeatures: [],
+      featureOrder: reordered,
+    });
+    expect(rowNames(container)).toEqual(["People", "Shortcuts", "Tasks", "Calendar"]);
+  });
+
   it("marks a drop target while dragging over it and clears it on drag end", () => {
     const { container } = render(<SettingsClient initialSettings={initial()} />);
     const dataTransfer = makeDataTransfer();

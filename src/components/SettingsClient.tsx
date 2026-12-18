@@ -33,6 +33,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<FeatureId | null>(null);
   const [overId, setOverId] = useState<FeatureId | null>(null);
+  const draggingIdRef = useRef<FeatureId | null>(null);
   const touchDrag = useRef<{ id: FeatureId; pointerId: number } | null>(null);
 
   const busy = pending !== null;
@@ -97,6 +98,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
 
   function clearDrag() {
     touchDrag.current = null;
+    draggingIdRef.current = null;
     setDraggingId(null);
     setOverId(null);
   }
@@ -153,6 +155,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
       event.preventDefault();
       return;
     }
+    draggingIdRef.current = featureId;
     setDraggingId(featureId);
     setOverId(null);
     event.dataTransfer.effectAllowed = "move";
@@ -160,7 +163,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
   }
 
   function handleDragOver(event: DragEvent<HTMLLIElement>, featureId: FeatureId) {
-    if (busy || draggingId === null) {
+    if (busy || draggingIdRef.current === null) {
       return;
     }
     event.preventDefault();
@@ -172,8 +175,9 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
 
   function handleDrop(event: DragEvent<HTMLLIElement>, targetId: FeatureId) {
     event.preventDefault();
+    const transferred = event.dataTransfer.getData("text/plain");
     const sourceId =
-      draggingId ?? (event.dataTransfer.getData("text/plain") as FeatureId) ?? null;
+      draggingIdRef.current ?? (transferred ? (transferred as FeatureId) : null);
     clearDrag();
     if (sourceId && sourceId !== targetId) {
       reorderFeature(sourceId, targetId);
@@ -185,6 +189,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
       return;
     }
     touchDrag.current = { id: featureId, pointerId: event.pointerId };
+    draggingIdRef.current = featureId;
     setDraggingId(featureId);
     setOverId(null);
     try {
@@ -221,6 +226,16 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
     if (targetId && targetId !== active.id) {
       reorderFeature(active.id, targetId);
     }
+  }
+
+  function handlePointerCancel(event: PointerEvent<HTMLSpanElement>) {
+    // Native mouse drags fire pointercancel right after dragstart; only the
+    // touch pointer fallback should clear drag state here.
+    const active = touchDrag.current;
+    if (!active || active.pointerId !== event.pointerId) {
+      return;
+    }
+    clearDrag();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLSpanElement>, featureId: FeatureId) {
@@ -291,7 +306,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
                     onPointerDown={(event) => handlePointerDown(event, feature.id)}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
-                    onPointerCancel={clearDrag}
+                    onPointerCancel={handlePointerCancel}
                     onKeyDown={(event) => handleKeyDown(event, feature.id)}
                     aria-disabled={busy ? true : undefined}
                     aria-label={`Reorder ${feature.name}. Drag, or press Arrow Up or Arrow Down.`}
