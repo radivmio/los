@@ -16,6 +16,7 @@ import {
   PROJECT_TASK_TIME_MINUTES_MIN,
   PROJECT_TASK_TITLE_MAX_LENGTH,
   parseProjectTaskDraft,
+  projectRolePersonIds,
   projectTaskAssignments,
   type Project,
   type ProjectTask,
@@ -447,8 +448,9 @@ export function ProjectTasksPanel({
                   clearFieldError("roleId");
                   setStatusMessage(null);
                   const role = project.roles.find((entry) => entry.id === nextRoleId);
-                  if (role?.personId && assigneeId === "") {
-                    setAssigneeId(role.personId);
+                  const firstPersonId = role ? projectRolePersonIds(role)[0] : undefined;
+                  if (firstPersonId && assigneeId === "") {
+                    setAssigneeId(firstPersonId);
                   }
                 }}
                 aria-invalid={Boolean(fieldErrors.roleId)}
@@ -810,8 +812,8 @@ export function ProjectTasksPanel({
                         if (personId === "") {
                           return;
                         }
-                        const role = project.roles.find(
-                          (entry) => entry.personId === personId,
+                        const role = project.roles.find((entry) =>
+                          projectRolePersonIds(entry).includes(personId),
                         );
                         void persistAssignments(
                           task,

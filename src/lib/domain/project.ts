@@ -32,12 +32,44 @@ export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   completed: "Completed",
 };
 
-/** A named seat on a project, optionally held by a person from People. */
+/** A named seat on a project, optionally held by any number of people. */
 export interface ProjectRole {
   id: string;
   title: string;
   notes: string;
+  /** Legacy mirror of `personIds[0] ?? null`, kept for older clients. */
   personId: string | null;
+  /** Every person who holds this role, in assignment order. */
+  personIds: string[];
+}
+
+/** Normalizes modern `personIds` and falls back to legacy `personId`. */
+export function projectRolePersonIds(role: {
+  personId?: string | null;
+  personIds?: readonly string[] | null;
+}): string[] {
+  const ids: string[] = [];
+  const source = Array.isArray(role.personIds)
+    ? role.personIds
+    : role.personId
+      ? [role.personId]
+      : [];
+  for (const value of source) {
+    if (typeof value !== "string") {
+      continue;
+    }
+    const id = value.trim();
+    if (id.length > 0 && !ids.includes(id)) {
+      ids.push(id);
+    }
+  }
+  if (ids.length === 0 && role.personId) {
+    const legacy = role.personId.trim();
+    if (legacy.length > 0) {
+      ids.push(legacy);
+    }
+  }
+  return ids;
 }
 
 export interface ProjectTaskAssignment {
@@ -95,7 +127,9 @@ export interface ProjectDraft {
 export interface ProjectRoleDraft {
   title: string;
   notes: string;
+  /** Legacy mirror of `personIds[0] ?? null`, sent for older clients. */
   personId: string | null;
+  personIds: string[];
 }
 
 export interface ProjectTaskDraft {
@@ -242,6 +276,47 @@ export function parseProjectDraft(input: unknown): ProjectDraft {
   return { name, description, status, startDate, dueDate };
 }
 
+function readRolePersonIds(
+  source: Record<string, unknown>,
+  errors: Record<string, string>,
+): string[] {
+  const ids: string[] = [];
+  if (source.personIds !== undefined && source.personIds !== null) {
+    if (!Array.isArray(source.personIds)) {
+      errors.personIds = "People must be a list of Person ids.";
+    } else {
+      let invalid = false;
+      for (const entry of source.personIds) {
+        if (typeof entry !== "string" || entry.trim().length === 0) {
+          invalid = true;
+          continue;
+        }
+        const id = entry.trim();
+        if (!ids.includes(id)) {
+          ids.push(id);
+        }
+      }
+      if (invalid) {
+        errors.personIds = "Each person must be a Person id.";
+      }
+    }
+  }
+  const legacy = source.personId;
+  if (legacy !== undefined && legacy !== null && legacy !== "") {
+    if (typeof legacy !== "string" || legacy.trim().length === 0) {
+      errors.personId = "Person must be a Person id.";
+    } else {
+      const id = legacy.trim();
+      const existing = ids.indexOf(id);
+      if (existing >= 0) {
+        ids.splice(existing, 1);
+      }
+      ids.unshift(id);
+    }
+  }
+  return ids;
+}
+
 export function parseProjectRoleDraft(input: unknown): ProjectRoleDraft {
   const source = isRecord(input) ? input : {};
   const errors: Record<string, string> = {};
@@ -260,12 +335,12 @@ export function parseProjectRoleDraft(input: unknown): ProjectRoleDraft {
     PROJECT_ROLE_NOTES_MAX_LENGTH,
     errors,
   );
-  const personId = readOptionalId(source.personId, "personId", "Person", errors);
+  const personIds = readRolePersonIds(source, errors);
 
   if (Object.keys(errors).length > 0) {
     throw new ValidationError(errors);
   }
-  return { title, notes, personId };
+  return { title, notes, personId: personIds[0] ?? null, personIds };
 }
 
 function readProjectTaskTitle(value: unknown, errors: Record<string, string>): string {
@@ -520,8 +595,8 @@ export function projectTaskEntries(projects: readonly Project[]): ProjectTaskEnt
 export function projectPeopleCount(project: Project): number {
   const people = new Set<string>();
   for (const role of project.roles) {
-    if (role.personId) {
-      people.add(role.personId);
+    for (const personId of projectRolePersonIds(role)) {
+      people.add(personId);
     }
   }
   for (const task of project.tasks) {

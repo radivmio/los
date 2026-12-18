@@ -13,6 +13,7 @@ import {
   PROJECT_ROLE_NOTES_MAX_LENGTH,
   PROJECT_ROLE_TITLE_MAX_LENGTH,
   parseProjectRoleDraft,
+  projectRolePersonIds,
   projectTaskAssignments,
   type Project,
   type ProjectRole,
@@ -31,9 +32,115 @@ interface RoleEditState {
   roleId: string;
   title: string;
   notes: string;
-  personId: string;
+  personIds: string[];
   errors: Record<string, string>;
   formError: string | null;
+}
+
+function toggleId(ids: readonly string[], id: string): string[] {
+  return ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id];
+}
+
+interface RolePeoplePickerProps {
+  legend: string;
+  people: Person[];
+  selectedIds: readonly string[];
+  error?: string;
+  errorId: string;
+  disabled?: boolean;
+  onToggle: (personId: string) => void;
+}
+
+function RolePeoplePicker({
+  legend,
+  people,
+  selectedIds,
+  error,
+  errorId,
+  disabled = false,
+  onToggle,
+}: RolePeoplePickerProps) {
+  const missingIds = selectedIds.filter(
+    (personId) => !people.some((person) => person.id === personId),
+  );
+
+  return (
+    <fieldset
+      className="role-people-picker"
+      aria-describedby={error ? errorId : undefined}
+    >
+      <legend>
+        {legend} <span className="field__optional">optional</span>
+      </legend>
+
+      {people.length > 0 && (
+        <ul className="role-people__list">
+          {people.map((person) => {
+            const checked = selectedIds.includes(person.id);
+            return (
+              <li key={person.id}>
+                <label
+                  className={`role-people__option${
+                    checked ? " role-people__option--selected" : ""
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onToggle(person.id)}
+                    disabled={disabled}
+                  />
+                  <Avatar name={person.name} size="sm" />
+                  <span className="role-people__text">
+                    <span className="role-people__name">{person.name}</span>
+                    <span className="role-people__role">{person.role}</span>
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {missingIds.length > 0 && (
+        <ul className="role-people__list" aria-label="People no longer in People">
+          {missingIds.map((personId) => (
+            <li key={personId}>
+              <label className="role-people__option role-people__option--missing">
+                <input
+                  type="checkbox"
+                  checked
+                  onChange={() => onToggle(personId)}
+                  disabled={disabled}
+                />
+                <span className="role-people__missing-avatar" aria-hidden="true">
+                  ?
+                </span>
+                <span className="role-people__text">
+                  <span className="role-people__name">Missing person</span>
+                  <span className="role-people__role">
+                    No longer in People · {personId}
+                  </span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {people.length === 0 && missingIds.length === 0 && (
+        <p className="field__hint">
+          Add people in People first to assign a role to someone.
+        </p>
+      )}
+
+      {error && (
+        <p className="field-error" id={errorId}>
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
 }
 
 export function ProjectRolesPanel({
@@ -43,7 +150,7 @@ export function ProjectRolesPanel({
 }: ProjectRolesPanelProps) {
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
-  const [personId, setPersonId] = useState("");
+  const [personIds, setPersonIds] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -61,8 +168,8 @@ export function ProjectRolesPanel({
   );
   const assignedPeople = new Set<string>();
   for (const role of project.roles) {
-    if (role.personId) {
-      assignedPeople.add(role.personId);
+    for (const personId of projectRolePersonIds(role)) {
+      assignedPeople.add(personId);
     }
   }
   const taskCountByRole = new Map<string, number>();
@@ -89,6 +196,26 @@ export function ProjectRolesPanel({
     });
   }
 
+  function toggleAddPerson(personId: string) {
+    setPersonIds((previous) => toggleId(previous, personId));
+    clearFieldError("personIds");
+    setStatusMessage(null);
+  }
+
+  function toggleEditPerson(personId: string) {
+    setEditing((current) => {
+      if (!current) {
+        return current;
+      }
+      return {
+        ...current,
+        personIds: toggleId(current.personIds, personId),
+        errors: { ...current.errors, personIds: "" },
+        formError: null,
+      };
+    });
+  }
+
   async function handleAddSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) {
@@ -102,7 +229,7 @@ export function ProjectRolesPanel({
       draft = parseProjectRoleDraft({
         title,
         notes,
-        personId: personId === "" ? null : personId,
+        personIds,
       });
     } catch (error) {
       if (error instanceof ValidationError) {
@@ -118,7 +245,7 @@ export function ProjectRolesPanel({
       onProjectChange(updated);
       setTitle("");
       setNotes("");
-      setPersonId("");
+      setPersonIds([]);
       setFieldErrors({});
       setStatusMessage(`${draft.title} added to this project.`);
       titleInputRef.current?.focus();
@@ -141,7 +268,7 @@ export function ProjectRolesPanel({
       roleId: role.id,
       title: role.title,
       notes: role.notes,
-      personId: role.personId ?? "",
+      personIds: projectRolePersonIds(role),
       errors: {},
       formError: null,
     });
@@ -163,7 +290,7 @@ export function ProjectRolesPanel({
       draft = parseProjectRoleDraft({
         title: editing.title,
         notes: editing.notes,
-        personId: editing.personId === "" ? null : editing.personId,
+        personIds: editing.personIds,
       });
     } catch (error) {
       if (error instanceof ValidationError) {
@@ -235,7 +362,7 @@ export function ProjectRolesPanel({
         <p className="eyebrow">New role</p>
         <h2 id="project-add-role-heading">Add a role</h2>
         <p className="card-subtitle">
-          Name the seat, then assign one of your people to it. Tasks can belong to the
+          Name the seat, then assign any number of people to it. Tasks can belong to the
           role too.
         </p>
 
@@ -266,40 +393,14 @@ export function ProjectRolesPanel({
             )}
           </div>
 
-          <div className="field">
-            <label htmlFor="project-role-person">Assigned person</label>
-            <select
-              id="project-role-person"
-              name="personId"
-              value={personId}
-              onChange={(event) => {
-                setPersonId(event.target.value);
-                clearFieldError("personId");
-                setStatusMessage(null);
-              }}
-              aria-invalid={Boolean(fieldErrors.personId)}
-              aria-describedby={
-                fieldErrors.personId ? "project-role-person-error" : undefined
-              }
-            >
-              <option value="">Unassigned</option>
-              {people.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name} — {person.role}
-                </option>
-              ))}
-            </select>
-            {fieldErrors.personId && (
-              <p className="field-error" id="project-role-person-error">
-                {fieldErrors.personId}
-              </p>
-            )}
-            {people.length === 0 && (
-              <p className="field__hint">
-                Add people in People first to assign a role to someone.
-              </p>
-            )}
-          </div>
+          <RolePeoplePicker
+            legend="Assigned people"
+            people={people}
+            selectedIds={personIds}
+            error={fieldErrors.personIds}
+            errorId="project-role-people-error"
+            onToggle={toggleAddPerson}
+          />
 
           <div className="field">
             <label htmlFor="project-role-notes">
@@ -357,21 +458,25 @@ export function ProjectRolesPanel({
           <div className="card empty">
             <p className="empty__title">No roles on this project yet</p>
             <p className="empty__text">
-              Add roles like lead, designer, or coordinator and assign each one to a
-              person from People.
+              Add roles like lead, designer, or coordinator and assign each one to one or
+              more people from People.
             </p>
           </div>
         ) : (
           <ul className="project-role-list" aria-label="Project roles">
             {project.roles.map((role) => {
-              const person = role.personId ? personById.get(role.personId) : undefined;
+              const rolePersonIds = projectRolePersonIds(role);
               const busy = busyRoleId === role.id;
               const isEditing = editing?.roleId === role.id;
               const taskCount = taskCountByRole.get(role.id) ?? 0;
               return (
                 <li key={role.id} className="card project-role-card">
                   {isEditing && editing ? (
-                    <form className="project-role-edit form-stack" onSubmit={handleEditSubmit} noValidate>
+                    <form
+                      className="project-role-edit form-stack"
+                      onSubmit={handleEditSubmit}
+                      noValidate
+                    >
                       <div className="field">
                         <label htmlFor={`edit-role-title-${role.id}`}>Role title</label>
                         <input
@@ -394,32 +499,17 @@ export function ProjectRolesPanel({
                           <p className="field-error">{editing.errors.title}</p>
                         )}
                       </div>
-                      <div className="field">
-                        <label htmlFor={`edit-role-person-${role.id}`}>Assigned person</label>
-                        <select
-                          id={`edit-role-person-${role.id}`}
-                          name="personId"
-                          value={editing.personId}
-                          onChange={(event) =>
-                            setEditing({
-                              ...editing,
-                              personId: event.target.value,
-                              errors: { ...editing.errors, personId: "" },
-                            })
-                          }
-                          aria-invalid={Boolean(editing.errors.personId)}
-                        >
-                          <option value="">Unassigned</option>
-                          {people.map((entry) => (
-                            <option key={entry.id} value={entry.id}>
-                              {entry.name} — {entry.role}
-                            </option>
-                          ))}
-                        </select>
-                        {editing.errors.personId && (
-                          <p className="field-error">{editing.errors.personId}</p>
-                        )}
-                      </div>
+
+                      <RolePeoplePicker
+                        legend="Assigned people"
+                        people={people}
+                        selectedIds={editing.personIds}
+                        error={editing.errors.personIds}
+                        errorId={`edit-role-people-error-${role.id}`}
+                        disabled={busy}
+                        onToggle={toggleEditPerson}
+                      />
+
                       <div className="field">
                         <label htmlFor={`edit-role-notes-${role.id}`}>
                           Notes <span className="field__optional">optional</span>
@@ -500,18 +590,29 @@ export function ProjectRolesPanel({
                       )}
 
                       <div className="project-role-card__assignee">
-                        {person ? (
-                          <>
-                            <Avatar name={person.name} size="sm" />
-                            <div>
-                              <p className="project-role-card__person">{person.name}</p>
-                              <p className="project-role-card__person-role">{person.role}</p>
-                            </div>
-                          </>
-                        ) : role.personId ? (
-                          <p className="project-role-card__unassigned">
-                            Assigned person is no longer in People.
-                          </p>
+                        {rolePersonIds.length > 0 ? (
+                          <div className="project-role-card__people">
+                            {rolePersonIds.map((personId) => {
+                              const person = personById.get(personId);
+                              return person ? (
+                                <div key={personId} className="project-role-card__person-row">
+                                  <Avatar name={person.name} size="sm" />
+                                  <div>
+                                    <p className="project-role-card__person">{person.name}</p>
+                                    <p className="project-role-card__person-role">
+                                      {person.role}
+                                    </p>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div key={personId} className="project-role-card__person-row">
+                                  <p className="project-role-card__unassigned">
+                                    Assigned person is no longer in People.
+                                  </p>
+                                </div>
+                              );
+                            })}
+                          </div>
                         ) : (
                           <p className="project-role-card__unassigned">Unassigned</p>
                         )}

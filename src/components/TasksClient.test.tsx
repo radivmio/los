@@ -60,7 +60,15 @@ function makeProject(overrides: Partial<Project> = {}): Project {
     status: "active",
     startDate: "2026-12-01",
     dueDate: "2026-12-31",
-    roles: [{ id: "r1", title: "Lead", notes: "Runs the plan", personId: "person1" }],
+    roles: [
+      {
+        id: "r1",
+        title: "Lead",
+        notes: "Runs the plan",
+        personId: "person1",
+        personIds: ["person1"],
+      },
+    ],
     tasks: [],
     createdAt: "2026-12-17T09:00:00.000Z",
     updatedAt: "2026-12-17T09:00:00.000Z",
@@ -510,8 +518,20 @@ describe("TasksClient", () => {
     const user = userEvent.setup();
     const project = makeProject({
       roles: [
-        { id: "r1", title: "Lead", notes: "Runs the plan", personId: "person1" },
-        { id: "r2", title: "Engineer", notes: "Builds it", personId: "person2" },
+        {
+          id: "r1",
+          title: "Lead",
+          notes: "Runs the plan",
+          personId: "person1",
+          personIds: ["person1"],
+        },
+        {
+          id: "r2",
+          title: "Engineer",
+          notes: "Builds it",
+          personId: "person2",
+          personIds: ["person2"],
+        },
       ],
     });
     fetchMock.mockResolvedValueOnce(Response.json({ project }, { status: 201 }));
@@ -549,6 +569,67 @@ describe("TasksClient", () => {
     });
     expect(screen.queryByRole("button", { name: "Delegate Call the bank" })).not.toBeInTheDocument();
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows every role a person holds and binds delegates to their first held role", async () => {
+    const user = userEvent.setup();
+    const project = makeProject({
+      roles: [
+        {
+          id: "r1",
+          title: "Lead",
+          notes: "Runs the plan",
+          personId: "person1",
+          personIds: ["person1", "person2"],
+        },
+        {
+          id: "r2",
+          title: "Engineer",
+          notes: "Builds it",
+          personId: "person2",
+          personIds: ["person2"],
+        },
+        {
+          id: "r3",
+          title: "Reviewer",
+          notes: "Checks it",
+          personId: "person2",
+          personIds: ["person2"],
+        },
+      ],
+    });
+    fetchMock.mockResolvedValueOnce(Response.json({ project }, { status: 201 }));
+
+    render(
+      <TasksClient
+        initialTasks={[makeTask()]}
+        projects={[project]}
+        people={people}
+      />,
+    );
+    const { form } = await openDelegate(user);
+    await user.selectOptions(form.getByLabelText("Project"), "p1");
+
+    const rows = form.getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Maya Okafor");
+    expect(rows[0]).toHaveTextContent("Lead");
+    expect(within(rows[0]).queryByText("Engineer")).not.toBeInTheDocument();
+    expect(rows[1]).toHaveTextContent("Noah Silva");
+    expect(within(rows[1]).getByText("Lead")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("Engineer")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("Reviewer")).toBeInTheDocument();
+
+    await user.click(form.getByLabelText("Maya Okafor"));
+    await user.click(form.getByLabelText("Noah Silva"));
+    await user.click(form.getByRole("button", { name: "Delegate task" }));
+
+    await screen.findByText("Call the bank moved to Website relaunch.");
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      roleId: "r1",
+      assigneeId: "person1",
+      extraAssignments: [{ personId: "person2", roleId: "r1" }],
+    });
   });
 
   it("keeps a role-less extra person unbound when sending assignments", async () => {

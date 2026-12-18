@@ -273,7 +273,11 @@ describe("projects API", () => {
     const project = await createSeededProject();
 
     const added = await addRoleRoute(
-      jsonRequest("POST", { title: "  Project lead ", notes: " Runs the plan ", personId: "p1" }),
+      jsonRequest("POST", {
+        title: "  Project lead ",
+        notes: " Runs the plan ",
+        personIds: ["p1", "p2"],
+      }),
       context(project.id),
     );
     expect(added.status).toBe(201);
@@ -283,6 +287,7 @@ describe("projects API", () => {
         title: "Project lead",
         notes: "Runs the plan",
         personId: "p1",
+        personIds: ["p1", "p2"],
       }),
     ]);
     const roleId = withRole.roles[0].id;
@@ -295,14 +300,18 @@ describe("projects API", () => {
     expect((await duplicate.json()).error.fields.title).toMatch(/already exists/);
 
     const unknownPerson = await addRoleRoute(
-      jsonRequest("POST", { title: "Designer", personId: "missing" }),
+      jsonRequest("POST", { title: "Designer", personIds: ["p1", "missing"] }),
       context(project.id),
     );
     expect(unknownPerson.status).toBe(400);
-    expect((await unknownPerson.json()).error.fields.personId).toMatch(/Choose a person/);
+    expect((await unknownPerson.json()).error.fields.personIds).toMatch(/Choose people/);
 
     const updated = await updateRoleRoute(
-      jsonRequest("PATCH", { title: "Lead", notes: "Updated", personId: "p2" }),
+      jsonRequest("PATCH", {
+        title: "Lead",
+        notes: "Updated",
+        personIds: ["p2", "p1"],
+      }),
       roleContext(project.id, roleId),
     );
     expect(updated.status).toBe(200);
@@ -312,6 +321,7 @@ describe("projects API", () => {
       title: "Lead",
       notes: "Updated",
       personId: "p2",
+      personIds: ["p2", "p1"],
     });
 
     const removed = await removeRoleRoute(
@@ -326,6 +336,33 @@ describe("projects API", () => {
       roleContext(project.id, roleId),
     );
     expect(after.status).toBe(404);
+  });
+
+  it("accepts legacy single-person role payloads and mirrors personIds", async () => {
+    const project = await createSeededProject();
+    const added = await addRoleRoute(
+      jsonRequest("POST", { title: "Lead", personId: "p1" }),
+      context(project.id),
+    );
+    expect(added.status).toBe(201);
+    const { project: withRole } = await added.json();
+    expect(withRole.roles[0]).toMatchObject({
+      title: "Lead",
+      personId: "p1",
+      personIds: ["p1"],
+    });
+    const roleId = withRole.roles[0].id;
+
+    const updated = await updateRoleRoute(
+      jsonRequest("PATCH", { title: "Lead", personId: "p2" }),
+      roleContext(project.id, roleId),
+    );
+    expect(updated.status).toBe(200);
+    const { project: withUpdatedRole } = await updated.json();
+    expect(withUpdatedRole.roles[0]).toMatchObject({
+      personId: "p2",
+      personIds: ["p2"],
+    });
   });
 
   it("adds, updates, completes, reopens, and removes tasks", async () => {

@@ -115,6 +115,21 @@ async function assertPersonExists(
   }
 }
 
+async function assertPeopleExist(
+  personIds: readonly string[],
+  peopleRepository: PeopleRepository,
+  field: string,
+  errors: Record<string, string>,
+): Promise<void> {
+  for (const personId of personIds) {
+    const person = await peopleRepository.get(personId);
+    if (!person) {
+      errors[field] = "Choose people from People.";
+      return;
+    }
+  }
+}
+
 function roleTitleTaken(project: Project, title: string, exceptRoleId?: string): boolean {
   const needle = title.toLowerCase();
   return project.roles.some(
@@ -203,7 +218,7 @@ export async function addProjectRole(
   if (roleTitleTaken(project, draft.title)) {
     errors.title = "A role with this title already exists on the project.";
   }
-  await assertPersonExists(draft.personId, peopleRepository, "personId", errors);
+  await assertPeopleExist(draft.personIds, peopleRepository, "personIds", errors);
   if (Object.keys(errors).length > 0) {
     throw new ValidationError(errors);
   }
@@ -212,7 +227,8 @@ export async function addProjectRole(
     id: randomUUID(),
     title: draft.title,
     notes: draft.notes,
-    personId: draft.personId,
+    personId: draft.personIds[0] ?? null,
+    personIds: [...draft.personIds],
   };
   const updated = await repository.update(projectId, (current) => ({
     ...current,
@@ -242,7 +258,7 @@ export async function updateProjectRole(
   if (roleTitleTaken(project, draft.title, roleId)) {
     errors.title = "A role with this title already exists on the project.";
   }
-  await assertPersonExists(draft.personId, peopleRepository, "personId", errors);
+  await assertPeopleExist(draft.personIds, peopleRepository, "personIds", errors);
   if (Object.keys(errors).length > 0) {
     throw new ValidationError(errors);
   }
@@ -251,7 +267,13 @@ export async function updateProjectRole(
     ...current,
     roles: current.roles.map((role) =>
       role.id === roleId
-        ? { ...role, title: draft.title, notes: draft.notes, personId: draft.personId }
+        ? {
+            ...role,
+            title: draft.title,
+            notes: draft.notes,
+            personId: draft.personIds[0] ?? null,
+            personIds: [...draft.personIds],
+          }
         : role,
     ),
     updatedAt: now.toISOString(),

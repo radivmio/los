@@ -140,11 +140,11 @@ describe("projects service", () => {
     await expect(projects.listProjects(repository)).resolves.toEqual([]);
   });
 
-  it("adds roles, rejects duplicate titles, and validates people", async () => {
+  it("adds roles with many people, keeps legacy personId, rejects duplicate titles, and validates people", async () => {
     const project = await seedProject();
     const withRole = await projects.addProjectRole(
       project.id,
-      { title: "Project lead", notes: "Runs the plan", personId: "p1" },
+      { title: "Project lead", notes: "Runs the plan", personIds: ["p1", "p2"] },
       NOW,
       repository,
       people,
@@ -155,8 +155,22 @@ describe("projects service", () => {
         title: "Project lead",
         notes: "Runs the plan",
         personId: "p1",
+        personIds: ["p1", "p2"],
       },
     ]);
+
+    const legacy = await projects.addProjectRole(
+      project.id,
+      { title: "Engineer", personId: "p2" },
+      NOW,
+      repository,
+      people,
+    );
+    expect(legacy.roles[1]).toMatchObject({
+      title: "Engineer",
+      personId: "p2",
+      personIds: ["p2"],
+    });
 
     await fieldError(
       projects.addProjectRole(project.id, { title: "  project LEAD " }, NOW, repository, people),
@@ -164,9 +178,20 @@ describe("projects service", () => {
       /already exists/,
     );
     await fieldError(
+      projects.addProjectRole(
+        project.id,
+        { title: "Designer", personIds: ["p1", "missing"] },
+        NOW,
+        repository,
+        people,
+      ),
+      "personIds",
+      /Choose people from People/,
+    );
+    await fieldError(
       projects.addProjectRole(project.id, { title: "Designer", personId: "missing" }, NOW, repository, people),
-      "personId",
-      /Choose a person/,
+      "personIds",
+      /Choose people from People/,
     );
     await expect(
       projects.addProjectRole("missing", { title: "Lead" }, NOW, repository, people),
@@ -194,7 +219,11 @@ describe("projects service", () => {
     const renamed = await projects.updateProjectRole(
       project.id,
       designerId,
-      { title: "Product designer", notes: "Visuals and flows", personId: "p2" },
+      {
+        title: "Product designer",
+        notes: "Visuals and flows",
+        personIds: ["p2", "p1"],
+      },
       NOW,
       repository,
       people,
@@ -205,6 +234,7 @@ describe("projects service", () => {
       title: "Product designer",
       notes: "Visuals and flows",
       personId: "p2",
+      personIds: ["p2", "p1"],
     });
     expect(withLead.roles).toHaveLength(1);
 
@@ -224,14 +254,27 @@ describe("projects service", () => {
       projects.updateProjectRole(
         project.id,
         designerId,
-        { title: "Product designer", personId: "missing" },
+        { title: "Product designer", personIds: ["p2", "missing"] },
         NOW,
         repository,
         people,
       ),
-      "personId",
-      /Choose a person/,
+      "personIds",
+      /Choose people from People/,
     );
+
+    const legacyCleared = await projects.updateProjectRole(
+      project.id,
+      designerId,
+      { title: "Product designer", notes: "Visuals and flows", personId: "p2" },
+      NOW,
+      repository,
+      people,
+    );
+    expect(legacyCleared.roles[1]).toMatchObject({
+      personId: "p2",
+      personIds: ["p2"],
+    });
     await expect(
       projects.updateProjectRole(
         project.id,

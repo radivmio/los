@@ -35,7 +35,15 @@ function makeProject(overrides: Partial<Project> = {}): Project {
     status: "active",
     startDate: "2026-12-01",
     dueDate: "2026-12-31",
-    roles: [{ id: "r1", title: "Lead", notes: "", personId: "person1" }],
+    roles: [
+      {
+        id: "r1",
+        title: "Lead",
+        notes: "",
+        personId: "person1",
+        personIds: ["person1"],
+      },
+    ],
     tasks: [
       {
         id: "t1",

@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ApiError, addProjectTaskRequest, type AddProjectTaskInput } from "@/lib/client/projects-api";
 import type { Person } from "@/lib/domain/person";
-import type { Project } from "@/lib/domain/project";
+import { projectRolePersonIds, type Project, type ProjectRole } from "@/lib/domain/project";
 import type { Task } from "@/lib/domain/task";
 
 interface DelegateTaskDialogProps {
@@ -21,8 +21,8 @@ interface DelegateErrors {
 
 /**
  * Moves an inbox task onto a project. The user picks a project and one or
- * more people; every chosen person is bound to the role they hold on that
- * project (or left role-less when they hold none).
+ * more people; every chosen person is bound to the first role they hold on
+ * that project (or left role-less when they hold none).
  */
 export function DelegateTaskDialog({
   task,
@@ -58,14 +58,19 @@ export function DelegateTaskDialog({
     () => projects.find((project) => project.id === projectId) ?? null,
     [projects, projectId],
   );
-  const roleByPerson = useMemo(() => {
-    const roles = new Map<string, string>();
+  const rolesByPerson = useMemo(() => {
+    const roles = new Map<string, ProjectRole[]>();
     if (!selectedProject) {
       return roles;
     }
     for (const role of selectedProject.roles) {
-      if (role.personId && !roles.has(role.personId)) {
-        roles.set(role.personId, role.id);
+      for (const personId of projectRolePersonIds(role)) {
+        const held = roles.get(personId);
+        if (held) {
+          held.push(role);
+        } else {
+          roles.set(personId, [role]);
+        }
       }
     }
     return roles;
@@ -136,7 +141,7 @@ export function DelegateTaskDialog({
 
     const assignees = chosen.map((person) => ({
       personId: person.id,
-      roleId: selectedProject ? roleByPerson.get(person.id) ?? null : null,
+      roleId: rolesByPerson.get(person.id)?.[0]?.id ?? null,
     }));
     const [primary, ...extras] = assignees;
     const input: AddProjectTaskInput = {
@@ -195,7 +200,7 @@ export function DelegateTaskDialog({
           <h2 id={titleId}>Delegate {task.title}</h2>
           <p id={descriptionId} className="delegate-dialog__desc">
             Choose a project and one or more people. Each person is bound to the role
-            they hold on that project.
+            they first hold on that project.
           </p>
         </div>
 
@@ -259,10 +264,9 @@ export function DelegateTaskDialog({
             ) : (
               <ul className="delegate-people__list">
                 {people.map((person) => {
-                  const roleId = selectedProject ? roleByPerson.get(person.id) : undefined;
-                  const role = roleId
-                    ? selectedProject?.roles.find((entry) => entry.id === roleId)
-                    : undefined;
+                  const heldRoles = selectedProject
+                    ? rolesByPerson.get(person.id) ?? []
+                    : [];
                   return (
                     <li key={person.id} className="delegate-people__row">
                       <label className="delegate-people__option">
@@ -275,8 +279,14 @@ export function DelegateTaskDialog({
                         <span className="delegate-people__name">{person.name}</span>
                       </label>
                       {selectedProject &&
-                        (role ? (
-                          <span className="role-chip">{role.title}</span>
+                        (heldRoles.length > 0 ? (
+                          <span className="delegate-people__roles">
+                            {heldRoles.map((role) => (
+                              <span key={role.id} className="role-chip">
+                                {role.title}
+                              </span>
+                            ))}
+                          </span>
                         ) : (
                           <span className="delegate-people__norole">No project role</span>
                         ))}

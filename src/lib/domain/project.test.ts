@@ -7,6 +7,7 @@ import {
   parseProjectTaskDraft,
   projectPeopleCount,
   projectProgress,
+  projectRolePersonIds,
   projectTaskAssignments,
   projectTaskEntries,
   type Project,
@@ -130,27 +131,87 @@ describe("parseProjectDraft", () => {
 });
 
 describe("parseProjectRoleDraft", () => {
-  it("trims title and notes and defaults personId to null", () => {
+  it("trims title and notes and defaults people to an empty list", () => {
     expect(
       parseProjectRoleDraft({ title: "  Project lead ", notes: " Runs the plan " }),
     ).toEqual({
       title: "Project lead",
       notes: "Runs the plan",
       personId: null,
+      personIds: [],
     });
   });
 
-  it("keeps a person id and rejects empty titles", () => {
+  it("keeps a legacy person id and mirrors it into personIds", () => {
     expect(parseProjectRoleDraft({ title: "Designer", personId: "p1" })).toEqual({
       title: "Designer",
       notes: "",
       personId: "p1",
+      personIds: ["p1"],
     });
+    expect(
+      parseProjectRoleDraft({ title: "Designer", personId: "  p1  " }),
+    ).toMatchObject({ personId: "p1", personIds: ["p1"] });
+  });
+
+  it("accepts a personIds list, trims, dedupes, and prioritizes legacy personId", () => {
+    expect(
+      parseProjectRoleDraft({
+        title: "Designer",
+        personIds: [" p1 ", "p2", "p1"],
+      }),
+    ).toEqual({
+      title: "Designer",
+      notes: "",
+      personId: "p1",
+      personIds: ["p1", "p2"],
+    });
+
+    expect(
+      parseProjectRoleDraft({
+        title: "Designer",
+        personId: "p2",
+        personIds: ["p1", "p2", "p3"],
+      }),
+    ).toEqual({
+      title: "Designer",
+      notes: "",
+      personId: "p2",
+      personIds: ["p2", "p1", "p3"],
+    });
+  });
+
+  it("rejects malformed people input and invalid titles", () => {
     expectFieldError(() => parseProjectRoleDraft({ title: "  " }), "title", /required/);
     expectFieldError(
       () => parseProjectRoleDraft({ title: "x".repeat(81) }),
       "title",
       /80/,
+    );
+    expectFieldError(
+      () => parseProjectRoleDraft({ title: "Designer", personIds: "p1" }),
+      "personIds",
+      /must be a list/,
+    );
+    expectFieldError(
+      () => parseProjectRoleDraft({ title: "Designer", personIds: ["p1", 42] }),
+      "personIds",
+      /Person id/,
+    );
+    expectFieldError(
+      () => parseProjectRoleDraft({ title: "Designer", personIds: ["   "] }),
+      "personIds",
+      /Person id/,
+    );
+    expectFieldError(
+      () => parseProjectRoleDraft({ title: "Designer", personIds: [""] }),
+      "personIds",
+      /Person id/,
+    );
+    expectFieldError(
+      () => parseProjectRoleDraft({ title: "Designer", personId: 42 }),
+      "personId",
+      /Person id/,
     );
   });
 });
@@ -387,20 +448,38 @@ describe("project helpers", () => {
     ]);
   });
 
-  it("counts distinct people holding roles or tasks", () => {
+  it("normalizes legacy and modern role people lists", () => {
+    expect(projectRolePersonIds({ personId: "p1" })).toEqual(["p1"]);
+    expect(projectRolePersonIds({ personId: "p1", personIds: ["p2", "p2", "p3"] })).toEqual([
+      "p2",
+      "p3",
+    ]);
+    expect(projectRolePersonIds({ personId: "p1", personIds: [] })).toEqual(["p1"]);
+    expect(projectRolePersonIds({ personId: null })).toEqual([]);
+  });
+
+  it("counts distinct people holding roles or tasks, including shared roles", () => {
     const project = makeProject({
       roles: [
-        { id: "r1", title: "Lead", notes: "", personId: "p1" },
-        { id: "r2", title: "Designer", notes: "", personId: "p2" },
-        { id: "r3", title: "Open seat", notes: "", personId: null },
+        { id: "r1", title: "Lead", notes: "", personId: "p1", personIds: ["p1", "p2"] },
+        { id: "r2", title: "Designer", notes: "", personId: "p2", personIds: ["p2", "p3"] },
+        { id: "r3", title: "Open seat", notes: "", personId: null, personIds: [] },
       ],
       tasks: [
         makeTask({ id: "t1", assigneeId: "p1" }),
-        makeTask({ id: "t2", assigneeId: "p3" }),
+        makeTask({ id: "t2", assigneeId: "p4" }),
         makeTask({ id: "t3", assigneeId: null }),
       ],
     });
-    expect(projectPeopleCount(project)).toBe(3);
+    expect(projectPeopleCount(project)).toBe(4);
+
+    const legacyRoles = makeProject({
+      roles: [
+        { id: "r1", title: "Lead", notes: "", personId: "p1", personIds: [] },
+        { id: "r2", title: "Designer", notes: "", personId: "p2", personIds: [] },
+      ],
+    });
+    expect(projectPeopleCount(legacyRoles)).toBe(2);
     expect(projectPeopleCount(makeProject())).toBe(0);
   });
 

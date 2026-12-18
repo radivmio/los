@@ -98,7 +98,15 @@ function makeProject(overrides: Partial<Project> = {}): Project {
     status: "active",
     startDate: "2026-12-01",
     dueDate: "2026-12-31",
-    roles: [{ id: "r1", title: "Project lead", notes: "Runs the plan", personId: "p1" }],
+    roles: [
+      {
+        id: "r1",
+        title: "Project lead",
+        notes: "Runs the plan",
+        personId: "p1",
+        personIds: ["p1"],
+      },
+    ],
     tasks: [
       {
         id: "t1",
@@ -142,6 +150,53 @@ describe("parseProjectDocument", () => {
     expect(parseProjectDocument("proj1", storedDocument())).toEqual(makeProject());
   });
 
+  it("normalizes legacy and multi-person role documents", () => {
+    const legacy = parseProjectDocument(
+      "proj1",
+      storedDocument({
+        roles: [
+          {
+            id: "r1",
+            title: "Project lead",
+            notes: "Runs the plan",
+            personId: "p1",
+          },
+        ],
+      }),
+    );
+    expect(legacy.roles).toEqual(makeProject().roles);
+
+    const unassignedLegacy = parseProjectDocument(
+      "proj1",
+      storedDocument({
+        roles: [{ id: "r1", title: "Project lead", notes: "Runs the plan", personId: null }],
+      }),
+    );
+    expect(unassignedLegacy.roles[0]).toMatchObject({ personId: null, personIds: [] });
+
+    const multi = parseProjectDocument(
+      "proj1",
+      storedDocument({
+        roles: [
+          {
+            id: "r1",
+            title: "Project lead",
+            notes: "Runs the plan",
+            personId: "p1",
+            personIds: [" p2 ", "p2", "p3"],
+          },
+        ],
+      }),
+    );
+    expect(multi.roles[0]).toEqual({
+      id: "r1",
+      title: "Project lead",
+      notes: "Runs the plan",
+      personId: "p2",
+      personIds: ["p2", "p3"],
+    });
+  });
+
   it.each([
     ["null data", null],
     ["a string", "nope"],
@@ -168,6 +223,24 @@ describe("parseProjectDocument", () => {
         "proj1",
         storedDocument({
           roles: [{ id: "r1", title: "Lead", notes: "", personId: 42 }],
+        }),
+      ),
+    ).toThrow(StoreError);
+    for (const role of [
+      { id: "r1", title: "Lead", notes: "", personIds: "p1" },
+      { id: "r1", title: "Lead", notes: "", personIds: ["p1", 42] },
+      { id: "r1", title: "Lead", notes: "", personIds: ["p1", " "] },
+      { id: "r1", title: "Lead", notes: "" },
+    ]) {
+      expect(() =>
+        parseProjectDocument("proj1", storedDocument({ roles: [role] })),
+      ).toThrow(StoreError);
+    }
+    expect(() =>
+      parseProjectDocument(
+        "proj1",
+        storedDocument({
+          roles: [{ id: "r1", title: "Lead", notes: "", personId: 42, personIds: ["p1"] }],
         }),
       ),
     ).toThrow(StoreError);
@@ -258,6 +331,45 @@ describe("Firestore project repository", () => {
     const stored = fake.documents.get(PROJECTS_COLLECTION)?.get("proj1");
     expect(stored).toEqual(storedDocument());
     expect(stored).not.toHaveProperty("id");
+  });
+
+  it("stores and clones role people arrays with both fields synced", async () => {
+    const project = makeProject({
+      roles: [
+        {
+          id: "r1",
+          title: "Project lead",
+          notes: "Runs the plan",
+          personId: "p1",
+          personIds: ["p1", "p2"],
+        },
+      ],
+    });
+    const created = await repository.insert(project);
+    expect(created.roles[0]).toMatchObject({
+      personId: "p1",
+      personIds: ["p1", "p2"],
+    });
+    created.roles[0].personIds.push("changed");
+    created.roles[0].personId = "changed";
+    const stored = await repository.get("proj1");
+    expect(stored?.roles[0]).toEqual({
+      id: "r1",
+      title: "Project lead",
+      notes: "Runs the plan",
+      personId: "p1",
+      personIds: ["p1", "p2"],
+    });
+    const raw = fake.documents.get(PROJECTS_COLLECTION)?.get("proj1");
+    expect(raw?.roles).toEqual([
+      {
+        id: "r1",
+        title: "Project lead",
+        notes: "Runs the plan",
+        personId: "p1",
+        personIds: ["p1", "p2"],
+      },
+    ]);
   });
 
   it("stores and clones optional extra task assignments", async () => {

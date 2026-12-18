@@ -17,6 +17,7 @@ import {
   PROJECT_TASK_TIME_MINUTES_MIN,
   PROJECT_TASK_TITLE_MAX_LENGTH,
   isProjectStatus,
+  projectRolePersonIds,
   type Project,
   type ProjectRole,
   type ProjectTask,
@@ -55,19 +56,46 @@ function parseRoleDocument(raw: unknown): ProjectRole {
   if (!isRecord(raw)) {
     throw new StoreError("Unexpected project role: expected an object.");
   }
-  const { id, title, notes, personId } = raw;
+  const { id, title, notes } = raw;
   if (
     !isNonEmptyText(id) ||
     !isNonEmptyText(title, PROJECT_ROLE_TITLE_MAX_LENGTH) ||
     typeof notes !== "string" ||
-    notes.length > PROJECT_ROLE_NOTES_MAX_LENGTH ||
-    !isOptionalId(personId)
+    notes.length > PROJECT_ROLE_NOTES_MAX_LENGTH
   ) {
     throw new StoreError(
-      "Unexpected project role: id, title, notes, and personId are invalid.",
+      "Unexpected project role: id, title, and notes are invalid.",
     );
   }
-  return { id, title, notes, personId };
+  const hasPersonIds = raw.personIds !== undefined;
+  const hasLegacyPersonId = raw.personId !== undefined;
+  if (!hasPersonIds && !hasLegacyPersonId) {
+    throw new StoreError(
+      "Unexpected project role: personIds or personId is required.",
+    );
+  }
+  const personIds: string[] = [];
+  if (hasPersonIds) {
+    if (!Array.isArray(raw.personIds)) {
+      throw new StoreError("Unexpected project role: personIds must be a list.");
+    }
+    for (const entry of raw.personIds) {
+      if (!isNonEmptyText(entry)) {
+        throw new StoreError("Unexpected project role: personIds are invalid.");
+      }
+      const personId = entry.trim();
+      if (!personIds.includes(personId)) {
+        personIds.push(personId);
+      }
+    }
+  }
+  if (hasLegacyPersonId && !isOptionalId(raw.personId)) {
+    throw new StoreError("Unexpected project role: personId is invalid.");
+  }
+  if (!hasPersonIds && typeof raw.personId === "string") {
+    personIds.push(raw.personId.trim());
+  }
+  return { id, title, notes, personId: personIds[0] ?? null, personIds };
 }
 
 function parseAssignmentDocument(raw: unknown): ProjectTaskAssignment {
@@ -227,10 +255,21 @@ function cloneTask(task: ProjectTask): ProjectTask {
   };
 }
 
+function cloneRole(role: ProjectRole): ProjectRole {
+  const personIds = projectRolePersonIds(role);
+  return {
+    id: role.id,
+    title: role.title,
+    notes: role.notes,
+    personId: personIds[0] ?? null,
+    personIds,
+  };
+}
+
 function cloneProject(project: Project): Project {
   return {
     ...project,
-    roles: project.roles.map((role) => ({ ...role })),
+    roles: project.roles.map(cloneRole),
     tasks: project.tasks.map(cloneTask),
   };
 }
@@ -242,7 +281,7 @@ function projectFields(project: Project) {
     status: project.status,
     startDate: project.startDate,
     dueDate: project.dueDate,
-    roles: project.roles.map((role) => ({ ...role })),
+    roles: project.roles.map(cloneRole),
     tasks: project.tasks.map(cloneTask),
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,

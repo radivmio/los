@@ -130,9 +130,10 @@ date.
   `paused`, or `completed`), start date, and due date (on or after the start date). The
   project list sorts active first, then soonest due date, then name, and shows role count,
   distinct people count, done/total tasks, and a progress bar.
-- **Roles** — titled seats on the project with optional notes and an optional assigned
-  person. Titles are unique per project (case-insensitive). Removing a role clears any
-  matching `roleId` on task assignments while keeping each task's assigned people.
+- **Roles** — titled seats on the project with optional notes and any number of assigned
+  people (`personIds`; legacy `personId` mirrors the first holder). Titles are unique per
+  project (case-insensitive). Removing a role clears any matching `roleId` on task
+  assignments while keeping each task's assigned people.
 - **Project tasks** — title, tags, time needed, energy needed, due date, status
   (`open`/`done`), and one or more person/role assignments. The primary assignment lives in
   `roleId`/`assigneeId`; additional people are stored in `extraAssignments`. The panel
@@ -143,8 +144,13 @@ date.
   removes it from Inbox in the same move, and accepts either legacy `roleId`/`assigneeId`
   (+ optional `extraAssignments`) or an `assignees` list that normalizes the first entry to
   primary and the rest to `extraAssignments`. Role task counts include every assignment.
-- **Roles and people** — each role card shows its assigned person once; reassignment is
-  handled from the role's Edit form.
+- **Roles and people** — add/edit role forms use a checkbox people picker so multiple
+  people can hold the same role. Each role card lists everyone assigned to it once with
+  their People role and marks people no longer in People; the panel meta counts distinct
+  assigned people. The Delegate dialog shows every role a person holds and binds each
+  delegated assignment to the first held role. In the task panel, picking a role fills its
+  first holder when the assignee is empty, and adding a person selects the first role they
+  hold.
 - **Project calendar** — reuses the shared calendar grid/agenda domain helpers and shows
   the project's tasks on their due dates with day selection and month navigation; the
   day agenda lists all role titles and assignees on each task.
@@ -250,8 +256,8 @@ containment).
 | `GET` | `/api/projects/:id` | Fetch one project with roles and tasks |
 | `PATCH` | `/api/projects/:id` | Update project details |
 | `DELETE` | `/api/projects/:id` | Remove a project |
-| `POST` | `/api/projects/:id/roles` | Add a role `{ title, notes?, personId? }` |
-| `PATCH` | `/api/projects/:id/roles/:roleId` | Update a role |
+| `POST` | `/api/projects/:id/roles` | Add a role `{ title, notes?, personIds? }` (legacy `personId?` accepted; `personId` mirrors the first holder) |
+| `PATCH` | `/api/projects/:id/roles/:roleId` | Update a role `{ title, notes?, personIds? }` (legacy `personId?` accepted) |
 | `DELETE` | `/api/projects/:id/roles/:roleId` | Remove a role (tasks keep `assigneeId`) |
 | `POST` | `/api/projects/:id/tasks` | Add a project task `{ title, tags, timeMinutes, energy, dueDate, status?, roleId?, assigneeId? }` |
 | `PATCH` | `/api/projects/:id/tasks/:taskId` | Update a project task |
@@ -327,7 +333,10 @@ with roles and tasks embedded as arrays.
   "startDate": "2026-12-01",
   "dueDate": "2026-12-31",
   "roles": [
-    { "id": "role-uuid", "title": "Project lead", "notes": "Runs the plan", "personId": "person-uuid" }
+    {
+      "id": "role-uuid", "title": "Project lead", "notes": "Runs the plan",
+      "personId": "person-uuid", "personIds": ["person-uuid", "person-uuid-2"]
+    }
   ],
   "tasks": [
     {
@@ -342,10 +351,13 @@ with roles and tasks embedded as arrays.
 }
 ```
 
-`status` is `"active"`, `"paused"`, or `"completed"`. Role `personId`, task `roleId`, and
-task `assigneeId` are validated against People and the project's roles before writes.
-Updates and deletes run inside Firestore transactions, and malformed project documents fail
-loudly with `StoreError` → `500`.
+`status` is `"active"`, `"paused"`, or `"completed"`. Role `personIds`, task `roleId`, and
+task `assigneeId` are validated against People and the project's roles before writes. Role
+documents written by the app store both `personIds` and a legacy `personId` mirror
+(`personIds[0] ?? null`); older documents with only `personId` are normalized when read,
+and malformed role documents fail loudly with `StoreError`. Updates and deletes run inside
+Firestore transactions, and malformed project documents fail loudly with `StoreError` →
+`500`.
 
 Collection: **`notes`** — one document per sticky note, document id = note id (UUID).
 

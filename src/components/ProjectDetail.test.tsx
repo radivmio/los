@@ -65,7 +65,15 @@ function makeProject(overrides: Partial<Project> = {}): Project {
     status: "active",
     startDate: "2026-12-01",
     dueDate: "2026-12-31",
-    roles: [{ id: "r1", title: "Lead", notes: "Runs the plan", personId: "person1" }],
+    roles: [
+      {
+        id: "r1",
+        title: "Lead",
+        notes: "Runs the plan",
+        personId: "person1",
+        personIds: ["person1"],
+      },
+    ],
     tasks: [
       {
         id: "t1",
@@ -234,6 +242,62 @@ describe("ProjectDetail", () => {
     });
   });
 
+  it("binds shared roles to the first holder in the task form and when adding a person", async () => {
+    const user = userEvent.setup();
+    const project = makeProject({
+      roles: [
+        {
+          id: "r1",
+          title: "Lead",
+          notes: "Runs the plan",
+          personId: "person1",
+          personIds: ["person1", "person2"],
+        },
+        {
+          id: "r2",
+          title: "Engineer",
+          notes: "Builds it",
+          personId: "person2",
+          personIds: ["person2"],
+        },
+      ],
+    });
+    const updated: Project = {
+      ...project,
+      tasks: project.tasks.map((task) =>
+        task.id === "t1"
+          ? { ...task, extraAssignments: [{ personId: "person2", roleId: "r1" }] }
+          : task,
+      ),
+    };
+    fetchMock.mockResolvedValueOnce(Response.json({ project: updated }));
+
+    renderDetail(project);
+    const addForm = screen.getByRole("heading", { name: "Add a task" }).closest("section")!;
+    const scope = within(addForm);
+    await user.selectOptions(scope.getByLabelText("Role"), "r1");
+    expect(scope.getByLabelText("Assigned to")).toHaveValue("person1");
+
+    await user.selectOptions(scope.getByLabelText("Assigned to"), "");
+    await user.selectOptions(scope.getByLabelText("Role"), "r2");
+    expect(scope.getByLabelText("Assigned to")).toHaveValue("person2");
+
+    const addPerson = screen.getByLabelText("Add person to Draft plan");
+    expect(within(addPerson).getByRole("option", { name: "Noah Silva" })).toBeInTheDocument();
+    await user.selectOptions(addPerson, "person2");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/projects/p1/tasks/t1");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      title: "Draft plan",
+      roleId: "r1",
+      assigneeId: "person1",
+      extraAssignments: [{ personId: "person2", roleId: "r1" }],
+    });
+    expect(await screen.findByText("Draft plan assignments updated.")).toBeInTheDocument();
+  });
+
   it("validates the task form and surfaces API errors", async () => {
     const user = userEvent.setup();
     renderDetail();
@@ -264,12 +328,18 @@ describe("ProjectDetail", () => {
     expect(await scope.findByText("A task with that title exists.")).toBeInTheDocument();
   });
 
-  it("validates the role form and adds a role", async () => {
+  it("validates the role form and adds a role shared by multiple people", async () => {
     const user = userEvent.setup();
     const updated = makeProject({
       roles: [
         ...makeProject().roles,
-        { id: "r2", title: "Designer", notes: "", personId: "person2" },
+        {
+          id: "r2",
+          title: "Designer",
+          notes: "Owns visuals",
+          personId: "person1",
+          personIds: ["person1", "person2"],
+        },
       ],
     });
     fetchMock.mockResolvedValueOnce(Response.json({ project: updated }, { status: 201 }));
@@ -283,48 +353,87 @@ describe("ProjectDetail", () => {
     expect(scope.getByText("Role title is required.")).toBeInTheDocument();
 
     await user.type(scope.getByLabelText("Role title"), "Designer");
-    await user.selectOptions(scope.getByLabelText("Assigned person"), "person2");
+    await user.click(scope.getByRole("checkbox", { name: /Maya Okafor/ }));
+    await user.click(scope.getByRole("checkbox", { name: /Noah Silva/ }));
     await user.type(scope.getByLabelText(/Notes/), "Owns visuals");
     await user.click(scope.getByRole("button", { name: "Add role" }));
 
     expect(await screen.findByText("Designer added to this project.")).toBeInTheDocument();
     const roles = screen.getByRole("list", { name: "Project roles" });
-    expect(within(roles).getAllByRole("listitem")).toHaveLength(2);
+    const roleCards = within(roles)
+      .getAllByRole("listitem")
+      .filter((item) => item.classList.contains("project-role-card"));
+    expect(roleCards).toHaveLength(2);
+    expect(roleCards[1]).toHaveTextContent("Maya Okafor");
+    expect(roleCards[1]).toHaveTextContent("Noah Silva");
+
+    const formStatus = within(form).getByRole("status");
+    expect(formStatus).toHaveTextContent("Designer added to this project.");
+    expect(scope.getByRole("checkbox", { name: /Maya Okafor/ })).not.toBeChecked();
+    expect(scope.getByRole("checkbox", { name: /Noah Silva/ })).not.toBeChecked();
+
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/projects/p1/roles");
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual({
       title: "Designer",
       notes: "Owns visuals",
-      personId: "person2",
+      personId: "person1",
+      personIds: ["person1", "person2"],
     });
   });
 
-  it("edits and removes a role from the list", async () => {
+  it("edits a role's shared people and removes a role from the list", async () => {
     const user = userEvent.setup();
+    const shared = makeProject({
+      roles: [
+        {
+          id: "r1",
+          title: "Lead",
+          notes: "Runs the plan",
+          personId: "person1",
+          personIds: ["person1", "person2"],
+        },
+      ],
+    });
     const renamed = makeProject({
-      roles: [{ id: "r1", title: "Project lead", notes: "Updated", personId: "person2" }],
+      roles: [
+        {
+          id: "r1",
+          title: "Project lead",
+          notes: "Updated",
+          personId: "person2",
+          personIds: ["person2"],
+        },
+      ],
     });
     const removed = makeProject({ roles: [] });
     fetchMock
       .mockResolvedValueOnce(Response.json({ project: renamed }))
       .mockResolvedValueOnce(Response.json({ project: removed }));
 
-    renderDetail();
+    renderDetail(shared);
     await user.click(screen.getByRole("tab", { name: "Roles & people" }));
     await user.click(screen.getByRole("button", { name: "Edit Lead" }));
     const roles = screen.getByRole("list", { name: "Project roles" });
     const editForm = within(roles);
+    const maya = editForm.getByRole("checkbox", { name: /Maya Okafor/ });
+    const noah = editForm.getByRole("checkbox", { name: /Noah Silva/ });
+    expect(maya).toBeChecked();
+    expect(noah).toBeChecked();
 
     await user.clear(editForm.getByLabelText("Role title"));
     await user.type(editForm.getByLabelText("Role title"), "Project lead");
-    await user.selectOptions(editForm.getByLabelText("Assigned person"), "person2");
+    await user.click(maya);
     await user.clear(editForm.getByLabelText(/Notes/));
     await user.type(editForm.getByLabelText(/Notes/), "Updated");
     await user.click(editForm.getByRole("button", { name: "Save role" }));
 
     expect(await screen.findByText("Project lead updated.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Project lead" })).toBeInTheDocument();
+    const roleItem = within(roles).getByRole("listitem");
+    expect(within(roleItem).getByText("Noah Silva")).toBeInTheDocument();
+    expect(within(roleItem).queryByText("Maya Okafor")).not.toBeInTheDocument();
     const [patchUrl, patchInit] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(patchUrl).toBe("/api/projects/p1/roles/r1");
     expect(patchInit.method).toBe("PATCH");
@@ -332,6 +441,7 @@ describe("ProjectDetail", () => {
       title: "Project lead",
       notes: "Updated",
       personId: "person2",
+      personIds: ["person2"],
     });
 
     await user.click(screen.getByRole("button", { name: "Remove Project lead" }));
@@ -344,17 +454,63 @@ describe("ProjectDetail", () => {
     expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe("DELETE");
   });
 
-  it("shows each role card's assignee once without a second selector", async () => {
+  it("shows every person holding a role once without a second selector", async () => {
     const user = userEvent.setup();
-    renderDetail();
+    const shared = makeProject({
+      roles: [
+        {
+          id: "r1",
+          title: "Lead",
+          notes: "Runs the plan",
+          personId: "person1",
+          personIds: ["person1", "person2", "person1"],
+        },
+      ],
+      tasks: [],
+    });
+    renderDetail(shared);
     await user.click(screen.getByRole("tab", { name: "Roles & people" }));
 
     const roles = screen.getByRole("list", { name: "Project roles" });
     const item = within(roles).getByRole("listitem");
     expect(within(item).getAllByText("Maya Okafor")).toHaveLength(1);
-    expect(within(item).getByText("Designer")).toBeInTheDocument();
+    expect(within(item).getAllByText("Designer")).toHaveLength(1);
+    expect(within(item).getAllByText("Noah Silva")).toHaveLength(1);
+    expect(within(item).getAllByText("Engineer")).toHaveLength(1);
     expect(within(item).queryByRole("combobox")).not.toBeInTheDocument();
-    expect(within(item).queryByLabelText("Assigned person")).not.toBeInTheDocument();
+    expect(within(item).queryByLabelText("Assigned people")).not.toBeInTheDocument();
+
+    const meta = screen.getByText(/people assigned/);
+    expect(meta).toHaveTextContent("1 role · 2 people assigned");
+  });
+
+  it("shows missing-person markers on a shared role and lets Edit remove them", async () => {
+    const user = userEvent.setup();
+    const withMissing = makeProject({
+      roles: [
+        {
+          id: "r1",
+          title: "Lead",
+          notes: "",
+          personId: "person1",
+          personIds: ["person1", "ghost"],
+        },
+      ],
+      tasks: [],
+    });
+    renderDetail(withMissing);
+    await user.click(screen.getByRole("tab", { name: "Roles & people" }));
+    const roles = screen.getByRole("list", { name: "Project roles" });
+    const item = within(roles).getByRole("listitem");
+    expect(within(item).getByText("Assigned person is no longer in People.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Edit Lead" }));
+    const editForm = within(roles);
+    const ghost = editForm.getByRole("checkbox", { name: /Missing person/ });
+    expect(ghost).toBeChecked();
+    expect(editForm.getByText(/No longer in People · ghost/)).toBeInTheDocument();
+    await user.click(ghost);
+    expect(ghost).not.toBeChecked();
   });
 
   it("shows multiple assignees, counts roles across extras, and lists them in the agenda", async () => {
@@ -363,7 +519,13 @@ describe("ProjectDetail", () => {
     const multiProject = makeProject({
       roles: [
         ...base.roles,
-        { id: "r2", title: "Engineer", notes: "Builds it", personId: "person2" },
+        {
+          id: "r2",
+          title: "Engineer",
+          notes: "Builds it",
+          personId: "person2",
+          personIds: ["person2"],
+        },
       ],
       tasks: [
         {
@@ -434,7 +596,13 @@ describe("ProjectDetail", () => {
     const projectWithRoles = makeProject({
       roles: [
         ...base.roles,
-        { id: "r2", title: "Engineer", notes: "Builds it", personId: "person2" },
+        {
+          id: "r2",
+          title: "Engineer",
+          notes: "Builds it",
+          personId: "person2",
+          personIds: ["person2"],
+        },
       ],
     });
     const withNoah = makeProject({
