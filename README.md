@@ -61,8 +61,8 @@ before status existed are treated as `open`.
 ## Feature 4 — Settings (Reorder / Hide Features)
 
 `/settings` lists every feature (`home` → displayed as **Shortcuts**, `people`, `tasks`,
-and `calendar`) with a **Visible / Archived** status, **Archive** / **Restore** buttons,
-and drag handles to set the sidebar order.
+`notes` → displayed as **Sticky notes**, and `calendar`) with a **Visible / Archived** status,
+**Archive** / **Restore** buttons, and drag handles to set the sidebar order.
 
 - Drag a feature by its dotted handle and drop it on another row to reorder; touch drags
   use a pointer fallback and keyboard users can move the focused handle with Arrow Up /
@@ -93,6 +93,20 @@ and drag handles to set the sidebar order.
   collection or API route is needed. Calendar can be archived from Settings like any other
   feature.
 
+## Feature 6 — Sticky Notes
+
+`/notes` is a color-coded sticky-note board backed by the `notes` collection. Each note has:
+
+- **Note text** — required, up to 2000 characters, trimmed on save
+- **Tags** — required and normalized with the exact same tag rules as tasks: comma-separated
+  or list input, lowercase, trimmed, leading `#` stripped, single spaces, de-duplicated,
+  between 1 and 8 tags, each up to 24 characters
+
+Notes are sorted newest-created first (with body/id tie-breakers), can be searched by note
+text or tag, edited inline (body and tags), and removed. The header summary shows the note
+count and distinct tag count, and each note gets a deterministic pastel tone and update date.
+Sticky notes can be archived from Settings and restored like every other feature.
+
 ### Using the app
 
 ```bash
@@ -110,10 +124,12 @@ Open http://localhost:3000.
   evaluation can still be cleared.
 - `/tasks` — task inbox: capture a task with title, tags, time needed, energy needed, and
   due date; mark tasks done/open, filter by status, search, and remove tasks.
+- `/notes` — sticky notes board: add, search, edit inline, and remove notes with the same
+  tag rules as tasks; notes are sorted newest first.
 - `/calendar` — month calendar showing tasks on their due dates, with a selected-day
   agenda.
 - `/settings` — workspace settings: reorder features in the sidebar, and archive or
-  restore Shortcuts, People, Tasks, and Calendar.
+  restore Shortcuts, People, Tasks, Sticky notes, and Calendar.
 
 The sidebar footer shows the current git branch above the git commit short hash (both
 resolved server-side in the root layout).
@@ -153,8 +169,13 @@ pointers, and 16px form inputs to prevent mobile zoom.
 | `GET` | `/api/tasks/:id` | Fetch one task |
 | `PATCH` | `/api/tasks/:id` | Update a task (including `status`) |
 | `DELETE` | `/api/tasks/:id` | Remove a task |
+| `GET` | `/api/notes` | List sticky notes (newest first) |
+| `POST` | `/api/notes` | Create a sticky note `{ body, tags }` |
+| `GET` | `/api/notes/:id` | Fetch one sticky note |
+| `PATCH` | `/api/notes/:id` | Update a sticky note `{ body, tags }` |
+| `DELETE` | `/api/notes/:id` | Remove a sticky note |
 | `GET` | `/api/settings` | Fetch workspace settings (defaults to none hidden) |
-| `PUT` | `/api/settings` | Save `{ hiddenFeatures: ("home" \| "people" \| "tasks" \| "calendar")[], featureOrder?: ("home" \| "people" \| "tasks" \| "calendar")[] }` |
+| `PUT` | `/api/settings` | Save `{ hiddenFeatures: ("home" \| "people" \| "tasks" \| "notes" \| "calendar")[], featureOrder?: ("home" \| "people" \| "tasks" \| "notes" \| "calendar")[] }` |
 
 Validation failures return `400` with `{ error: { code, message, fields } }`; unknown ids
 return `404` with `{ error: { code: "NOT_FOUND", message } }`.
@@ -215,6 +236,21 @@ Collection: **`tasks`** — one document per task, document id = task id (UUID).
 deletes for tasks also run inside Firestore transactions, and malformed task documents fail
 loudly with `StoreError` → `500`.
 
+Collection: **`notes`** — one document per sticky note, document id = note id (UUID).
+
+```json
+{
+  "body": "Ask the landlord about the boiler receipt",
+  "tags": ["home", "admin"],
+  "createdAt": "2026-12-17T09:00:00.000Z",
+  "updatedAt": "2026-12-17T09:00:00.000Z"
+}
+```
+
+`body` is 1–2000 characters; `tags` uses the same normalized 1–8 tag rules as tasks.
+Updates and deletes run inside Firestore transactions, and malformed note documents fail
+loudly with `StoreError` → `500`.
+
 Collection: **`sites`** — one document per shortcut site, document id = site id (UUID).
 
 ```json
@@ -235,20 +271,20 @@ Document: **`settings/workspace`** — one workspace settings document.
 ```json
 {
   "hiddenFeatures": ["tasks"],
-  "featureOrder": ["home", "people", "tasks", "calendar"],
+  "featureOrder": ["home", "people", "tasks", "notes", "calendar"],
   "updatedAt": "2026-12-17T10:00:00.000Z"
 }
 ```
 
 `hiddenFeatures` may be empty. `featureOrder` was added later; documents without it read
-back with the default order `["home", "people", "tasks", "calendar"]`, and a partial order
-has any missing features appended in that default order. There is no document until settings
-are first saved, and a missing document is treated as "nothing hidden, default order".
-Unknown or malformed values fail loudly with `StoreError` → `500`.
+back with the default order `["home", "people", "tasks", "notes", "calendar"]`, and a partial
+order has any missing features appended in that default order. There is no document until
+settings are first saved, and a missing document is treated as "nothing hidden, default
+order". Unknown or malformed values fail loudly with `StoreError` → `500`.
 
 ### Rules
 
-`firestore.rules` opens the `people`, `tasks`, `settings`, and `sites` collections
+`firestore.rules` opens the `people`, `tasks`, `notes`, `settings`, and `sites` collections
 (single-user project, no Auth), while leaving every other path denied:
 
 ```
@@ -259,6 +295,9 @@ service cloud.firestore {
       allow read, write: if true;
     }
     match /tasks/{taskId} {
+      allow read, write: if true;
+    }
+    match /notes/{noteId} {
       allow read, write: if true;
     }
     match /settings/{docId} {
@@ -278,8 +317,8 @@ Firebase CLI from the repo root:
 firebase deploy --only firestore:rules --project los4-99971
 ```
 
-Anyone with the app URL can read and write `people`, `tasks`, `settings`, and `sites`
-until stronger rules (e.g. App Check or Auth) are added.
+Anyone with the app URL can read and write `people`, `tasks`, `notes`, `settings`, and
+`sites` until stronger rules (e.g. App Check or Auth) are added.
 
 ## Project layout
 
@@ -290,18 +329,21 @@ src/
     people/page.tsx                People roster (server component)
     people/[id]/page.tsx           Person detail + evaluation (server component)
     tasks/page.tsx                 Tasks inbox (server component)
+    notes/page.tsx                 Sticky notes board (server component)
     calendar/page.tsx              Calendar month view (server component)
     settings/page.tsx              Settings page (server component)
     api/people/...                 People route handlers (REST)
     api/sites/...                  Sites route handlers (REST)
     api/tasks/...                  Tasks route handlers (REST)
+    api/notes/...                  Sticky notes route handlers (REST)
     api/settings/route.ts          Settings route handlers (REST)
-  components/                      Client UI (shortcuts, roster, detail, rubric form, task inbox, calendar, settings)
+  components/                      Client UI (shortcuts, roster, detail, rubric form, task inbox, sticky notes, calendar, settings)
   lib/
     firebase/config.ts             Firebase web config (with env overrides)
     firebase/client.ts             App + Firestore singletons
     git-commit.ts                  Current git branch and commit hash for the sidebar footer
-    domain/                        Pure rubric math, site/task validation, calendar grid, settings, errors
+    domain/                        Pure rubric math, site/task/note validation, shared tag parsing, calendar grid, settings, errors
+    domain/tags.ts                 Shared tag normalization rules for tasks and sticky notes
     data/people-repository.ts      PeopleRepository contract + StoreError
     data/firestore-people-repository.ts  Firestore implementation + document parsing
     data/people-store.ts           Process-wide people repository resolver
@@ -311,22 +353,27 @@ src/
     data/tasks-repository.ts       TaskRepository contract
     data/firestore-tasks-repository.ts   Firestore implementation + document parsing
     data/tasks-store.ts            Process-wide task repository resolver
+    data/notes-repository.ts       NoteRepository contract
+    data/firestore-notes-repository.ts   Firestore implementation + document parsing
+    data/notes-store.ts            Process-wide note repository resolver
     data/settings-repository.ts    SettingsRepository contract
     data/firestore-settings-repository.ts Firestore implementation + document parsing
     data/settings-store.ts         Process-wide settings repository resolver
     services/people-service.ts     People use cases over the repository
     services/sites-service.ts      Site use cases over the repository
     services/tasks-service.ts      Task use cases over the repository
+    services/notes-service.ts      Sticky note use cases over the repository
     services/settings-service.ts   Settings use cases over the repository
     client/api-client.ts           Shared JSON fetch wrapper + ApiError
     client/people-api.ts           Typed people fetch wrappers
     client/sites-api.ts            Typed sites fetch wrappers
     client/tasks-api.ts            Typed task fetch wrappers
+    client/notes-api.ts            Typed sticky notes fetch wrappers
     client/settings-api.ts         Typed settings fetch wrapper
     http/api.ts                    JSON body parsing + error-to-response mapping
     format.ts                      Display formatting helpers
   test/support/                    In-memory repositories for tests
-firestore.rules                    Open rules for people, sites, tasks, and settings collections
+firestore.rules                    Open rules for people, sites, tasks, notes, and settings collections
 firebase.json                      Firestore rules/indexes config for the Firebase CLI
 ```
 
@@ -344,16 +391,17 @@ npm run test:watch # Vitest in watch mode
 
 ## Testing
 
-- `src/lib/domain/*.test.ts` — rubric math, thresholds, guardrails, site and task
-  validation, calendar grid/date helpers, and settings validation.
+- `src/lib/domain/*.test.ts` — rubric math, thresholds, guardrails, site, task, and
+  sticky-note validation, shared tag rules, calendar grid/date helpers, and settings
+  validation.
 - `src/lib/data/firestore-*-repository.test.ts` — repositories + document parsing against
   a mocked Firestore SDK (fake in-memory documents).
-- `src/lib/services/*-service.test.ts` — people, site, task, and settings use cases against
-  in-memory repositories.
+- `src/lib/services/*-service.test.ts` — people, site, task, sticky-note, and settings use
+  cases against in-memory repositories.
 - `src/app/api/**/api.test.ts` — route handlers (status codes, error envelopes).
 - `src/components/*.test.tsx` — shortcut sites add/search/remove, roster
   add/search/validation, the full evaluation flow (live preview, autosave, clear, bandwidth
   guardrail, edit, remove), the task inbox (add, validation, status completion and filters,
-  search, remove), the calendar month grid/day agenda, and settings/sidebar/archive banner
-  behavior.
+  search, remove), sticky notes (add, inline edit, remove, search, validation), the
+  calendar month grid/day agenda, and settings/sidebar/archive banner behavior.
 - `src/lib/format.test.ts`, `src/lib/firebase/config.test.ts` — formatting and config.

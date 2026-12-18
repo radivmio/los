@@ -3,12 +3,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // LifeOS is a single-user project with no Firebase Auth.
-    // The People, Tasks, Settings, and Sites collections are intentionally open;
+    // The People, Tasks, Notes, Settings, and Sites collections are intentionally open;
     // everything else stays denied.
     match /people/{personId} {
       allow read, write: if true;
     }
     match /tasks/{taskId} {
+      allow read, write: if true;
+    }
+    match /notes/{noteId} {
       allow read, write: if true;
     }
     match /settings/{docId} {

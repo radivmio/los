@@ -39,11 +39,18 @@ function navLabels(): (string | undefined)[] {
 }
 
 describe("Sidebar", () => {
-  it("shows Shortcuts, People, Tasks, Calendar, and Settings links by default", () => {
+  it("shows Shortcuts, People, Tasks, Sticky notes, Calendar, and Settings links by default", () => {
     render(<Sidebar commit="8d8b8ba" />);
 
     const nav = screen.getByRole("navigation", { name: "Primary" });
-    expect(navLabels()).toEqual(["Shortcuts", "People", "Tasks", "Calendar", "Settings"]);
+    expect(navLabels()).toEqual([
+      "Shortcuts",
+      "People",
+      "Tasks",
+      "Sticky notes",
+      "Calendar",
+      "Settings",
+    ]);
     expect(within(nav).getByRole("link", { name: "Shortcuts" })).toHaveAttribute("href", "/");
     expect(within(nav).getByRole("link", { name: "People" })).toHaveAttribute("href", "/people");
     expect(within(nav).getByRole("link", { name: "Calendar" })).toHaveAttribute(
@@ -66,13 +73,27 @@ describe("Sidebar", () => {
   it("renders features in the saved order and keeps Settings last", () => {
     render(<Sidebar featureOrder={["calendar", "tasks", "people", "home"]} />);
 
-    expect(navLabels()).toEqual(["Calendar", "Tasks", "People", "Shortcuts", "Settings"]);
+    expect(navLabels()).toEqual([
+      "Calendar",
+      "Tasks",
+      "People",
+      "Shortcuts",
+      "Sticky notes",
+      "Settings",
+    ]);
   });
 
   it("appends features missing from a partial saved order", () => {
     render(<Sidebar featureOrder={["tasks", "calendar"]} />);
 
-    expect(navLabels()).toEqual(["Tasks", "Calendar", "Shortcuts", "People", "Settings"]);
+    expect(navLabels()).toEqual([
+      "Tasks",
+      "Calendar",
+      "Shortcuts",
+      "People",
+      "Sticky notes",
+      "Settings",
+    ]);
   });
 
   it("uses a lightning bolt for the Shortcuts icon instead of a house", () => {
@@ -83,6 +104,25 @@ describe("Sidebar", () => {
     expect(icon).not.toBeNull();
     expect(icon?.innerHTML).toContain("M13 2.5 5 13.5h5.8L10.2 21.5 19 10.5h-5.8L13 2.5z");
     expect(icon?.innerHTML).not.toContain("M3.5 10.5 12 4l8.5 6.5");
+  });
+
+  it("keeps accessible names on every link when the tablet layout collapses labels", () => {
+    render(<Sidebar />);
+
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    for (const label of ["Shortcuts", "People", "Tasks", "Sticky notes", "Calendar", "Settings"]) {
+      const link = within(nav).getByRole("link", { name: label });
+      expect(link).toHaveAttribute("aria-label", label);
+      expect(link.querySelector(".nav__item-label")).toHaveTextContent(label);
+    }
+  });
+
+  it("uses a note-paper icon for Sticky notes", () => {
+    render(<Sidebar />);
+
+    const link = screen.getByRole("link", { name: "Sticky notes" });
+    expect(link).toHaveAttribute("href", "/notes");
+    expect(link.querySelector("svg")?.innerHTML).toContain("M5 3.5h14v10.5l-5 6H5z");
   });
 
   it("shows only the current commit in the footer", () => {
@@ -116,18 +156,18 @@ describe("Sidebar", () => {
     navigation.pending = true;
     const { container } = render(<Sidebar />);
 
-    expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(5);
+    expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(6);
   });
 
   it("does not mark links pending once the navigation settles", () => {
     const { container } = render(<Sidebar />);
 
     expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(0);
-    expect(container.querySelectorAll('[data-pending="false"]')).toHaveLength(5);
+    expect(container.querySelectorAll('[data-pending="false"]')).toHaveLength(6);
   });
 
   it("filters archived features but always keeps Settings", () => {
-    render(<Sidebar hiddenFeatures={["home", "people", "tasks", "calendar"]} />);
+    render(<Sidebar hiddenFeatures={["home", "people", "tasks", "notes", "calendar"]} />);
 
     expect(navLabels()).toEqual(["Settings"]);
   });
@@ -145,7 +185,13 @@ describe("Sidebar", () => {
   it("keeps archived features in the saved order when restored", () => {
     render(<Sidebar hiddenFeatures={["tasks"]} featureOrder={["calendar", "tasks", "home", "people"]} />);
 
-    expect(navLabels()).toEqual(["Calendar", "Shortcuts", "People", "Settings"]);
+    expect(navLabels()).toEqual([
+      "Calendar",
+      "Shortcuts",
+      "People",
+      "Sticky notes",
+      "Settings",
+    ]);
   });
 
   it("hides the Calendar link when Calendar is archived", () => {

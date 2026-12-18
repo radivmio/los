@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
-const DEFAULT_ORDER = ["home", "people", "tasks", "calendar"];
+const DEFAULT_ORDER = ["home", "people", "tasks", "notes", "calendar"];
 
 function initial(overrides: Partial<WorkspaceSettings> = {}): WorkspaceSettings {
   return {
@@ -52,6 +52,7 @@ const DISPLAY_NAMES: Record<string, string> = {
   home: "Shortcuts",
   people: "People",
   tasks: "Tasks",
+  notes: "Sticky notes",
   calendar: "Calendar",
 };
 
@@ -87,12 +88,15 @@ describe("SettingsClient", () => {
     expect(list).toHaveTextContent("Shortcuts");
     expect(list).toHaveTextContent("People");
     expect(list).toHaveTextContent("Tasks");
+    expect(list).toHaveTextContent("Sticky notes");
+    expect(list).toHaveTextContent("/notes");
     expect(list).toHaveTextContent("Calendar");
     expect(list).toHaveTextContent("/calendar");
-    expect(screen.getAllByText("Visible")).toHaveLength(4);
+    expect(screen.getAllByText("Visible")).toHaveLength(5);
     expect(screen.getByRole("button", { name: "Archive Shortcuts" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive People" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive Tasks" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archive Sticky notes" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive Calendar" })).toBeInTheDocument();
     expect(screen.queryByText(/Last saved/)).not.toBeInTheDocument();
   });
@@ -106,11 +110,17 @@ describe("SettingsClient", () => {
       />,
     );
 
-    expect(rowNames(container)).toEqual(["Calendar", "Tasks", "People", "Shortcuts"]);
+    expect(rowNames(container)).toEqual([
+      "Calendar",
+      "Tasks",
+      "People",
+      "Shortcuts",
+      "Sticky notes",
+    ]);
     expect(
       [...container.querySelectorAll(".settings-row__position")].map((node) => node.textContent),
-    ).toEqual(["1", "2", "3", "4"]);
-    expect(screen.getAllByRole("button", { name: /^Reorder .* Drag/ })).toHaveLength(4);
+    ).toEqual(["1", "2", "3", "4", "5"]);
+    expect(screen.getAllByRole("button", { name: /^Reorder .* Drag/ })).toHaveLength(5);
     expect(screen.queryByRole("button", { name: /Move .* (up|down)/i })).not.toBeInTheDocument();
   });
 
@@ -183,7 +193,7 @@ describe("SettingsClient", () => {
   });
 
   it("drags a feature to a new spot and persists the resulting order", async () => {
-    const reordered = ["people", "home", "tasks", "calendar"];
+    const reordered = ["people", "home", "tasks", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -207,12 +217,18 @@ describe("SettingsClient", () => {
       hiddenFeatures: [],
       featureOrder: reordered,
     });
-    expect(rowNames(container)).toEqual(["People", "Shortcuts", "Tasks", "Calendar"]);
+    expect(rowNames(container)).toEqual([
+      "People",
+      "Shortcuts",
+      "Tasks",
+      "Sticky notes",
+      "Calendar",
+    ]);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("drags a feature up the list", async () => {
-    const reordered = ["home", "tasks", "people", "calendar"];
+    const reordered = ["home", "tasks", "people", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -232,11 +248,17 @@ describe("SettingsClient", () => {
       hiddenFeatures: [],
       featureOrder: reordered,
     });
-    expect(rowNames(container)).toEqual(["Shortcuts", "Tasks", "People", "Calendar"]);
+    expect(rowNames(container)).toEqual([
+      "Shortcuts",
+      "Tasks",
+      "People",
+      "Sticky notes",
+      "Calendar",
+    ]);
   });
 
   it("keeps the drag alive when a native drag fires pointercancel", async () => {
-    const reordered = ["people", "home", "tasks", "calendar"];
+    const reordered = ["people", "home", "tasks", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -265,7 +287,13 @@ describe("SettingsClient", () => {
       hiddenFeatures: [],
       featureOrder: reordered,
     });
-    expect(rowNames(container)).toEqual(["People", "Shortcuts", "Tasks", "Calendar"]);
+    expect(rowNames(container)).toEqual([
+      "People",
+      "Shortcuts",
+      "Tasks",
+      "Sticky notes",
+      "Calendar",
+    ]);
   });
 
   it("marks a drop target while dragging over it and clears it on drag end", () => {
@@ -286,11 +314,17 @@ describe("SettingsClient", () => {
     dragRow(container, "people", "people");
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(rowNames(container)).toEqual(["Shortcuts", "People", "Tasks", "Calendar"]);
+    expect(rowNames(container)).toEqual([
+      "Shortcuts",
+      "People",
+      "Tasks",
+      "Sticky notes",
+      "Calendar",
+    ]);
   });
 
   it("reorders archived features by drag", async () => {
-    const reordered = ["home", "tasks", "people", "calendar"];
+    const reordered = ["home", "tasks", "people", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -315,7 +349,7 @@ describe("SettingsClient", () => {
   });
 
   it("reorders on touch drag using the pointer fallback", async () => {
-    const reordered = ["people", "home", "tasks", "calendar"];
+    const reordered = ["people", "home", "tasks", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -348,11 +382,17 @@ describe("SettingsClient", () => {
       hiddenFeatures: [],
       featureOrder: reordered,
     });
-    expect(rowNames(container)).toEqual(["People", "Shortcuts", "Tasks", "Calendar"]);
+    expect(rowNames(container)).toEqual([
+      "People",
+      "Shortcuts",
+      "Tasks",
+      "Sticky notes",
+      "Calendar",
+    ]);
   });
 
   it("reorders with the keyboard from the drag handle", async () => {
-    const reordered = ["home", "tasks", "people", "calendar"];
+    const reordered = ["home", "tasks", "people", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -372,7 +412,13 @@ describe("SettingsClient", () => {
       hiddenFeatures: [],
       featureOrder: reordered,
     });
-    expect(rowNames(container)).toEqual(["Shortcuts", "Tasks", "People", "Calendar"]);
+    expect(rowNames(container)).toEqual([
+      "Shortcuts",
+      "Tasks",
+      "People",
+      "Sticky notes",
+      "Calendar",
+    ]);
   });
 
   it("ignores keyboard moves past the ends of the list", () => {

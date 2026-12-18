@@ -48,7 +48,7 @@ vi.mock("firebase/firestore", () => ({
 
 let repository: SettingsRepository;
 
-const DEFAULT_ORDER: FeatureId[] = ["home", "people", "tasks", "calendar"];
+const DEFAULT_ORDER: FeatureId[] = ["home", "people", "tasks", "notes", "calendar"];
 
 beforeEach(() => {
   fake.documents.clear();
@@ -75,7 +75,7 @@ describe("parseSettingsDocument", () => {
       featureOrder: ["calendar", "tasks", "home", "people"],
       updatedAt: null,
     });
-    expect(parsed.featureOrder).toEqual(["calendar", "tasks", "home", "people"]);
+    expect(parsed.featureOrder).toEqual(["calendar", "tasks", "home", "people", "notes"]);
   });
 
   it("appends features missing from a partial saved order", () => {
@@ -84,7 +84,7 @@ describe("parseSettingsDocument", () => {
       featureOrder: ["tasks"],
       updatedAt: null,
     });
-    expect(parsed.featureOrder).toEqual(["tasks", "home", "people", "calendar"]);
+    expect(parsed.featureOrder).toEqual(["tasks", "home", "people", "notes", "calendar"]);
   });
 
   it("accepts a null updatedAt", () => {
@@ -123,7 +123,7 @@ describe("Firestore settings repository", () => {
   it("saves to settings/workspace and reads it back", async () => {
     const settings: WorkspaceSettings = {
       hiddenFeatures: ["tasks"],
-      featureOrder: ["people", "home", "tasks", "calendar"],
+      featureOrder: ["people", "home", "tasks", "notes", "calendar"],
       updatedAt: "2026-12-17T10:00:00.000Z",
     };
 
@@ -132,7 +132,7 @@ describe("Firestore settings repository", () => {
     const stored = fake.documents.get(SETTINGS_COLLECTION)?.get(WORKSPACE_SETTINGS_ID);
     expect(stored).toEqual({
       hiddenFeatures: ["tasks"],
-      featureOrder: ["people", "home", "tasks", "calendar"],
+      featureOrder: ["people", "home", "tasks", "notes", "calendar"],
       updatedAt: "2026-12-17T10:00:00.000Z",
     });
     await expect(repository.get()).resolves.toEqual(settings);

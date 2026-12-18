@@ -1,8 +1,9 @@
 import { ValidationError } from "./errors";
+import { MAX_TAGS, TAG_MAX_LENGTH, parseTagList } from "./tags";
 
 export const TASK_TITLE_MAX_LENGTH = 160;
-export const TASK_TAG_MAX_LENGTH = 24;
-export const TASK_MAX_TAGS = 8;
+export const TASK_TAG_MAX_LENGTH = TAG_MAX_LENGTH;
+export const TASK_MAX_TAGS = MAX_TAGS;
 export const TASK_TIME_MINUTES_MIN = 1;
 export const TASK_TIME_MINUTES_MAX = 1440;
 
@@ -96,61 +97,7 @@ function parseTitle(value: unknown, errors: Record<string, string>): string {
 }
 
 function parseTags(value: unknown, errors: Record<string, string>): string[] {
-  if (value === undefined || value === null) {
-    errors.tags = "Add at least one tag.";
-    return [];
-  }
-  let raw: unknown[];
-  if (typeof value === "string") {
-    raw = value.split(",");
-  } else if (Array.isArray(value)) {
-    raw = value;
-  } else {
-    errors.tags = "Tags must be text or a list of text.";
-    return [];
-  }
-
-  const tags: string[] = [];
-  const seen = new Set<string>();
-  let invalid = false;
-  for (const entry of raw) {
-    if (typeof entry !== "string") {
-      errors.tags = "Each tag must be text.";
-      return [];
-    }
-    const normalized = entry
-      .trim()
-      .replace(/^#+/, "")
-      .trim()
-      .replace(/\s+/g, " ")
-      .toLowerCase();
-    if (normalized.length === 0) {
-      continue;
-    }
-    if (normalized.length > TASK_TAG_MAX_LENGTH) {
-      errors.tags = `Each tag must be ${TASK_TAG_MAX_LENGTH} characters or fewer.`;
-      invalid = true;
-      continue;
-    }
-    if (seen.has(normalized)) {
-      continue;
-    }
-    seen.add(normalized);
-    tags.push(normalized);
-  }
-
-  if (invalid) {
-    return [];
-  }
-  if (tags.length === 0) {
-    errors.tags = "Add at least one tag.";
-    return [];
-  }
-  if (tags.length > TASK_MAX_TAGS) {
-    errors.tags = `Use at most ${TASK_MAX_TAGS} tags.`;
-    return [];
-  }
-  return tags;
+  return parseTagList(value, errors);
 }
 
 function parseTimeMinutes(value: unknown, errors: Record<string, string>): number {

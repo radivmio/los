@@ -836,7 +836,8 @@ ul {
 }
 
 .people-layout,
-.tasks-layout {
+.tasks-layout,
+.notes-layout {
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
   gap: 28px;
@@ -1170,6 +1171,101 @@ ul {
   background: var(--danger-soft);
   border-color: var(--danger-border);
   color: #8f1d15;
+}
+
+/* Sticky notes */
+.notes-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.sticky-note {
+  --note-bg: #fff0b8;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 16px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 4px 4px 16px 4px;
+  background: var(--note-bg);
+  box-shadow: var(--shadow-hard);
+}
+
+.sticky-note--tone-0 {
+  --note-bg: #fff0b8;
+}
+
+.sticky-note--tone-1 {
+  --note-bg: #e7e2ff;
+}
+
+.sticky-note--tone-2 {
+  --note-bg: #d9f0e6;
+}
+
+.sticky-note--tone-3 {
+  --note-bg: #ffe0cc;
+}
+
+.sticky-note::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 64px;
+  height: 16px;
+  transform: translateX(-50%) rotate(-2deg);
+  border: 1px solid rgba(25, 19, 51, 0.2);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.sticky-note__tags {
+  gap: 5px;
+}
+
+.sticky-note__body {
+  flex: 1 1 auto;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 550;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sticky-note__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1.5px dashed rgba(25, 19, 51, 0.28);
+}
+
+.sticky-note__date {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.sticky-note__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sticky-note__edit {
+  gap: 10px;
+}
+
+.sticky-note__edit .field textarea,
+.sticky-note__edit .field input {
+  background: var(--surface);
 }
 
 /* Detail page */
@@ -2428,7 +2524,8 @@ ul {
 /* Responsive */
 @media (max-width: 1279px) {
   .people-layout,
-  .tasks-layout {
+  .tasks-layout,
+  .notes-layout {
     grid-template-columns: 300px minmax(0, 1fr);
     gap: 22px;
   }
@@ -2471,6 +2568,10 @@ ul {
     display: none;
   }
 
+  .nav__item-label {
+    display: none;
+  }
+
   .brand__tag,
   .sidebar__footer {
     display: none;
@@ -2482,6 +2583,7 @@ ul {
 
   .people-layout,
   .tasks-layout,
+  .notes-layout,
   .detail-grid,
   .calendar-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -3403,7 +3505,12 @@ canvas {
 
   .nav__item {
     min-height: 44px;
+    gap: 6px;
     padding: 8px 8px;
+  }
+
+  .nav__item-label {
+    display: none;
   }
 
   .app-main {
@@ -3448,6 +3555,10 @@ canvas {
     white-space: nowrap;
   }
 
+  .nav__item-label {
+    display: inline;
+  }
+
   .nav__pending {
     margin-left: 6px;
   }
@@ -3480,6 +3591,10 @@ canvas {
 
   .task-card {
     padding: 14px;
+  }
+
+  .sticky-note {
+    padding: 18px 14px 12px;
   }
 
   .site-card {

@@ -63,4 +63,9 @@ describe("responsive layout", () => {
     expect(css).toContain("min-height: 44px;");
     expect(css).toContain("@media (pointer: coarse), (max-width: 640px)");
   });
+
+  it("collapses nav labels on tablet so six features stay in one row", () => {
+    expect(css).toContain(".nav__item-label {\n    display: none;\n  }");
+    expect(css).toContain(".nav__item-label {\n    display: inline;\n  }");
+  });
 });

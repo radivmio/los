@@ -52,6 +52,14 @@ const NAV_ICONS: Record<FeatureId, React.ReactNode> = {
       <path d="M5.6 5h12.8L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5z" />
     </>
   ),
+  notes: (
+    <>
+      <path d="M5 3.5h14v10.5l-5 6H5z" />
+      <path d="M14 20v-6h5" />
+      <path d="M8.5 8h7" />
+      <path d="M8.5 12h4.5" />
+    </>
+  ),
   calendar: (
     <>
       <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
@@ -111,6 +119,7 @@ export function Sidebar({
               prefetch
               className={`nav__item${active ? " nav__item--active" : ""}`}
               aria-current={active ? "page" : undefined}
+              aria-label={feature.name}
             >
               <svg
                 className="nav__icon"
@@ -124,7 +133,7 @@ export function Sidebar({
               >
                 {NAV_ICONS[feature.id]}
               </svg>
-              <span>{feature.name}</span>
+              <span className="nav__item-label">{feature.name}</span>
               <NavPendingHint />
             </Link>
           );
@@ -134,6 +143,7 @@ export function Sidebar({
           prefetch
           className={`nav__item${settingsActive ? " nav__item--active" : ""}`}
           aria-current={settingsActive ? "page" : undefined}
+          aria-label="Settings"
         >
           <svg
             className="nav__icon"
@@ -148,7 +158,7 @@ export function Sidebar({
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
           </svg>
-          <span>Settings</span>
+          <span className="nav__item-label">Settings</span>
           <NavPendingHint />
         </Link>
       </nav>

@@ -10,15 +10,16 @@ import {
   parseWorkspaceSettingsDraft,
 } from "./settings";
 
-const DEFAULT_ORDER = ["home", "people", "tasks", "calendar"];
+const DEFAULT_ORDER = ["home", "people", "tasks", "notes", "calendar"];
 
 describe("settings domain", () => {
   it("defines every feature with routes", () => {
-    expect(FEATURE_IDS).toEqual(["home", "people", "tasks", "calendar"]);
+    expect(FEATURE_IDS).toEqual(["home", "people", "tasks", "notes", "calendar"]);
     expect(FEATURES.map((feature) => feature.id)).toEqual([
       "home",
       "people",
       "tasks",
+      "notes",
       "calendar",
     ]);
     expect(featureForPath("/")).toMatchObject({ id: "home" });
@@ -26,6 +27,8 @@ describe("settings domain", () => {
     expect(featureForPath("/people/abc")).toMatchObject({ id: "people" });
     expect(featureForPath("/tasks")).toMatchObject({ id: "tasks" });
     expect(featureForPath("/tasks/abc")).toMatchObject({ id: "tasks" });
+    expect(featureForPath("/notes")).toMatchObject({ id: "notes" });
+    expect(featureForPath("/notes/abc")).toMatchObject({ id: "notes" });
     expect(featureForPath("/calendar")).toMatchObject({ id: "calendar" });
     expect(featureForPath("/calendar/2026-12")).toMatchObject({ id: "calendar" });
     expect(featureForPath("/settings")).toBeNull();
@@ -39,6 +42,7 @@ describe("settings domain", () => {
     expect(isFeatureId("home")).toBe(true);
     expect(isFeatureId("people")).toBe(true);
     expect(isFeatureId("tasks")).toBe(true);
+    expect(isFeatureId("notes")).toBe(true);
     expect(isFeatureId("calendar")).toBe(true);
     expect(isFeatureId("settings")).toBe(false);
     expect(isFeatureId(null)).toBe(false);
@@ -61,11 +65,13 @@ describe("settings domain", () => {
       "tasks",
       "home",
       "people",
+      "notes",
     ]);
     expect(orderFeatures(["tasks", "tasks"])).toEqual([
       "tasks",
       "home",
       "people",
+      "notes",
       "calendar",
     ]);
     expect(
@@ -75,7 +81,7 @@ describe("settings domain", () => {
       }),
     ).toEqual({
       hiddenFeatures: [],
-      featureOrder: ["calendar", "home", "people", "tasks"],
+      featureOrder: ["calendar", "home", "people", "tasks", "notes"],
     });
   });
 

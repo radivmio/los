@@ -6,7 +6,7 @@ import * as settings from "./settings-service";
 
 let repository: SettingsRepository;
 
-const DEFAULT_ORDER = ["home", "people", "tasks", "calendar"];
+const DEFAULT_ORDER = ["home", "people", "tasks", "notes", "calendar"];
 
 beforeEach(() => {
   repository = createInMemorySettingsRepository();
@@ -48,7 +48,7 @@ describe("settings service", () => {
     );
     expect(saved).toEqual({
       hiddenFeatures: ["people"],
-      featureOrder: ["calendar", "tasks", "home", "people"],
+      featureOrder: ["calendar", "tasks", "home", "people", "notes"],
       updatedAt: "2026-12-17T10:30:00.000Z",
     });
     await expect(settings.getWorkspaceSettings(repository)).resolves.toEqual(saved);
@@ -60,7 +60,7 @@ describe("settings service", () => {
       new Date("2026-12-17T10:45:00.000Z"),
       repository,
     );
-    expect(saved.featureOrder).toEqual(["tasks", "home", "people", "calendar"]);
+    expect(saved.featureOrder).toEqual(["tasks", "home", "people", "notes", "calendar"]);
   });
 
   it("rejects invalid settings without writing", async () => {
