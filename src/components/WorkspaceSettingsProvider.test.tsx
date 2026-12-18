@@ -103,7 +103,6 @@ describe("WorkspaceSettingsProvider", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Tasks" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -170,7 +169,6 @@ describe("WorkspaceSettingsProvider", () => {
       "People",
       "Sticky notes",
       "Calendar",
-      "Settings",
     ]);
   });
 });

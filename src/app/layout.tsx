@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import { headers } from "next/headers";
 import { ArchivedFeatureBanner } from "@/components/ArchivedFeatureBanner";
 import { Sidebar } from "@/components/Sidebar";
+import { UtilityBar } from "@/components/UtilityBar";
 import { WorkspaceSettingsProvider } from "@/components/WorkspaceSettingsProvider";
 import { getAuthState } from "@/lib/auth/config";
 import { DEFAULT_WORKSPACE_SETTINGS } from "@/lib/domain/settings";
@@ -80,6 +81,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               authEnabled={getAuthState().status === "configured"}
             />
             <main id="main-content" className="app-main" tabIndex={-1}>
+              <UtilityBar />
               <ArchivedFeatureBanner hiddenFeatures={hiddenFeatures} />
               {children}
             </main>

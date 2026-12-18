@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import Link, { useLinkStatus } from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   DEFAULT_FEATURE_ORDER,
   FEATURES,
@@ -17,7 +16,6 @@ interface SidebarProps {
   featureOrder?: FeatureId[];
   branch?: string;
   commit?: string;
-  authEnabled?: boolean;
 }
 
 /**
@@ -90,29 +88,11 @@ export function Sidebar({
   featureOrder = [...DEFAULT_FEATURE_ORDER],
   branch = "unknown",
   commit = "unknown",
-  authEnabled = false,
 }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function handleSignOut() {
-    if (signingOut) {
-      return;
-    }
-    setSigningOut(true);
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // Clearing the cookie client-side is best-effort; still land on login.
-    }
-    router.replace("/login");
-    router.refresh();
-  }
   const workspaceSettings = useWorkspaceSettings();
   const activeHiddenFeatures = workspaceSettings?.hiddenFeatures ?? hiddenFeatures;
   const activeFeatureOrder = workspaceSettings?.featureOrder ?? featureOrder;
-  const settingsActive = pathname === "/settings" || pathname.startsWith("/settings/");
   const orderedIds = orderFeatures(activeFeatureOrder);
   const orderedFeatures = orderedIds
     .map((id) => FEATURES.find((feature) => feature.id === id))
@@ -164,29 +144,6 @@ export function Sidebar({
             </Link>
           );
         })}
-        <Link
-          href="/settings"
-          prefetch
-          className={`nav__item${settingsActive ? " nav__item--active" : ""}`}
-          aria-current={settingsActive ? "page" : undefined}
-          aria-label="Settings"
-        >
-          <svg
-            className="nav__icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-          </svg>
-          <span className="nav__item-label">Settings</span>
-          <NavPendingHint />
-        </Link>
       </nav>
 
       <div className="sidebar__footer">
@@ -194,16 +151,6 @@ export function Sidebar({
           {branch}
         </p>
         <p className="sidebar__version">{commit}</p>
-        {authEnabled ? (
-          <button
-            type="button"
-            className="sidebar__signout"
-            onClick={handleSignOut}
-            disabled={signingOut}
-          >
-            {signingOut ? "Signing out..." : "Sign out"}
-          </button>
-        ) : null}
       </div>
     </aside>
   );

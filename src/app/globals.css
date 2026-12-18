@@ -218,6 +218,7 @@ ul {
 }
 
 .nav__item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -254,10 +255,12 @@ ul {
 }
 
 .nav__pending {
+  position: absolute;
+  top: 50%;
+  right: 12px;
   width: 6px;
   height: 6px;
-  margin-left: auto;
-  flex: none;
+  margin-top: -3px;
   border-radius: 999px;
   background: #5fd8b8;
   opacity: 0;
@@ -2733,37 +2736,6 @@ ul {
     grid-template-columns: 1fr;
   }
 
-  .sidebar {
-    position: static;
-    height: auto;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 20px;
-    border-right: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  }
-
-  .nav {
-    flex: 0 0 auto;
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .nav__label {
-    display: none;
-  }
-
-  .nav__item-label {
-    display: none;
-  }
-
-  .brand__tag,
-  .sidebar__footer {
-    display: none;
-  }
-
   .app-main {
     padding: 28px 24px 64px;
   }
@@ -4017,17 +3989,6 @@ ul {
   box-shadow: none;
 }
 
-/* Mobile: keep the drawer bar hard-edged */
-@media (max-width: 1023px) {
-  .sidebar {
-    position: sticky;
-    top: 0;
-    z-index: 50;
-    border-bottom: 2px solid var(--ink);
-    box-shadow: 0 3px 0 rgba(25, 19, 51, 0.18);
-  }
-}
-
 /* ============================================================
    Responsive pass — fluid base + standard breakpoints.
    Breakpoints: 320 / 768 / 1024 / 1280 / 1536.
@@ -4075,73 +4036,8 @@ canvas {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sidebar {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .nav {
-    gap: 4px;
-  }
-
-  .nav__item {
-    min-height: 44px;
-    gap: 6px;
-    padding: 8px 8px;
-  }
-
-  .nav__item-label {
-    display: none;
-  }
-
   .app-main {
     padding-top: clamp(20px, 3vw, 28px);
-  }
-}
-
-/* Small tablet / large phone (<= 767px): brand row over wrapping nav grid */
-@media (max-width: 767px) {
-  .sidebar {
-    position: static;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding: 10px 16px 12px;
-  }
-
-  .brand {
-    padding: 0 2px;
-  }
-
-  .brand__name {
-    font-size: 18px;
-  }
-
-  .nav {
-    flex: 0 0 auto;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 6px;
-    padding: 0;
-    overflow: visible;
-  }
-
-  .nav__item {
-    flex: 1 1 auto;
-    justify-content: center;
-    min-height: 44px;
-    white-space: nowrap;
-  }
-
-  .nav__item-label {
-    display: inline;
-  }
-
-  .nav__pending {
-    margin-left: 6px;
   }
 }
 
@@ -4310,11 +4206,6 @@ canvas {
 
   .calendar-day__more {
     font-size: 9px;
-  }
-
-  .nav__item {
-    padding: 8px 10px;
-    font-size: 13.5px;
   }
 
   .page-header h1 {
@@ -4524,4 +4415,141 @@ canvas {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* ============================================================
+   Utility bar — Settings lives here, outside the primary nav.
+   ============================================================ */
+.utility-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 18px;
+}
+
+.utility-bar__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 2px 2px 0 rgba(25, 19, 51, 0.25);
+  transition:
+    background 0.12s ease,
+    box-shadow 0.12s ease,
+    transform 0.12s ease;
+}
+
+.utility-bar__link:hover {
+  background: var(--surface);
+  box-shadow: var(--shadow-hard);
+  transform: translate(-1px, -1px);
+}
+
+.utility-bar__link--active,
+.utility-bar__link--active:hover {
+  background: var(--marigold);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.utility-bar__icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* ============================================================
+   Primary nav — one uniform layout for every width.
+   >= 1024px: vertical sidebar list with labels.
+   <= 1023px: header bar — brand row over an equal-width nav row.
+   ============================================================ */
+@media (max-width: 1023px) {
+  .sidebar {
+    position: static;
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 12px 16px 14px;
+    min-width: 0;
+    max-width: 100%;
+    border-right: none;
+    border-bottom: 2px solid var(--ink);
+    box-shadow: 0 3px 0 rgba(25, 19, 51, 0.18);
+  }
+
+  .brand {
+    padding: 0 2px;
+  }
+
+  .brand__name {
+    font-size: 18px;
+  }
+
+  .brand__tag,
+  .sidebar__footer,
+  .nav__label {
+    display: none;
+  }
+
+  .nav {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .nav__item {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 6px;
+    font-size: 13.5px;
+    text-align: center;
+  }
+
+  .nav__item-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nav__pending {
+    top: 6px;
+    right: 6px;
+    margin-top: 0;
+  }
+}
+
+/* Phones: equal-width icon buttons, labels hidden, icons centered. */
+@media (max-width: 640px) {
+  .utility-bar {
+    margin-bottom: 12px;
+  }
+
+  .utility-bar__link {
+    min-height: 44px;
+  }
+
+  .nav__item {
+    gap: 0;
+    padding: 8px 4px;
+  }
+
+  .nav__item-label {
+    display: none;
+  }
 }

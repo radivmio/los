@@ -1,23 +1,13 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./Sidebar";
 import { ArchivedFeatureBanner } from "./ArchivedFeatureBanner";
 
-const navigation = vi.hoisted(() => ({
-  pathname: "/",
-  pending: false,
-  replace: vi.fn(),
-  refresh: vi.fn(),
-}));
+const navigation = vi.hoisted(() => ({ pathname: "/", pending: false }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
-  useRouter: () => ({
-    replace: navigation.replace,
-    refresh: navigation.refresh,
-  }),
 }));
 
 vi.mock("next/link", () => ({
@@ -41,26 +31,22 @@ beforeEach(() => {
   navigation.pending = false;
 });
 
+function primaryNav(): HTMLElement {
+  return screen.getByRole("navigation", { name: "Primary" });
+}
+
 function navLabels(): (string | undefined)[] {
-  const nav = screen.getByRole("navigation", { name: "Primary" });
-  return within(nav)
+  return within(primaryNav())
     .getAllByRole("link")
     .map((link) => link.textContent?.trim());
 }
 
 describe("Sidebar", () => {
-  it("shows Home, People, Tasks, Sticky notes, Calendar, and Settings links by default", () => {
+  it("shows the five workspace features by default and no Settings link", () => {
     render(<Sidebar commit="8d8b8ba" />);
 
-    const nav = screen.getByRole("navigation", { name: "Primary" });
-    expect(navLabels()).toEqual([
-      "Home",
-      "People",
-      "Tasks",
-      "Sticky notes",
-      "Calendar",
-      "Settings",
-    ]);
+    const nav = primaryNav();
+    expect(navLabels()).toEqual(["Home", "People", "Tasks", "Sticky notes", "Calendar"]);
     expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
     expect(within(nav).getByRole("link", { name: "People" })).toHaveAttribute("href", "/people");
     expect(within(nav).getByRole("link", { name: "Calendar" })).toHaveAttribute(
@@ -74,36 +60,19 @@ describe("Sidebar", () => {
     expect(within(nav).getByRole("link", { name: "People" })).not.toHaveAttribute(
       "aria-current",
     );
-    expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute(
-      "href",
-      "/settings",
-    );
+    expect(screen.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
   });
 
-  it("renders features in the saved order and keeps Settings last", () => {
+  it("renders features in the saved order", () => {
     render(<Sidebar featureOrder={["calendar", "tasks", "people", "home"]} />);
 
-    expect(navLabels()).toEqual([
-      "Calendar",
-      "Tasks",
-      "People",
-      "Home",
-      "Sticky notes",
-      "Settings",
-    ]);
+    expect(navLabels()).toEqual(["Calendar", "Tasks", "People", "Home", "Sticky notes"]);
   });
 
   it("appends features missing from a partial saved order", () => {
     render(<Sidebar featureOrder={["tasks", "calendar"]} />);
 
-    expect(navLabels()).toEqual([
-      "Tasks",
-      "Calendar",
-      "Home",
-      "People",
-      "Sticky notes",
-      "Settings",
-    ]);
+    expect(navLabels()).toEqual(["Tasks", "Calendar", "Home", "People", "Sticky notes"]);
   });
 
   it("uses a four-tile grid icon for Home", () => {
@@ -117,12 +86,11 @@ describe("Sidebar", () => {
     expect(icon?.innerHTML).not.toContain("M13 2.5 5 13.5h5.8L10.2 21.5 19 10.5h-5.8L13 2.5z");
   });
 
-  it("keeps accessible names on every link when the tablet layout collapses labels", () => {
+  it("keeps accessible names on every link when the phone layout collapses labels", () => {
     render(<Sidebar />);
 
-    const nav = screen.getByRole("navigation", { name: "Primary" });
-    for (const label of ["Home", "People", "Tasks", "Sticky notes", "Calendar", "Settings"]) {
-      const link = within(nav).getByRole("link", { name: label });
+    for (const label of ["Home", "People", "Tasks", "Sticky notes", "Calendar"]) {
+      const link = within(primaryNav()).getByRole("link", { name: label });
       expect(link).toHaveAttribute("aria-label", label);
       expect(link.querySelector(".nav__item-label")).toHaveTextContent(label);
     }
@@ -167,20 +135,20 @@ describe("Sidebar", () => {
     navigation.pending = true;
     const { container } = render(<Sidebar />);
 
-    expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(6);
+    expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(5);
   });
 
   it("does not mark links pending once the navigation settles", () => {
     const { container } = render(<Sidebar />);
 
     expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(0);
-    expect(container.querySelectorAll('[data-pending="false"]')).toHaveLength(6);
+    expect(container.querySelectorAll('[data-pending="false"]')).toHaveLength(5);
   });
 
-  it("filters archived features but always keeps Settings", () => {
+  it("renders an empty nav when every feature is archived", () => {
     render(<Sidebar hiddenFeatures={["home", "people", "tasks", "notes", "calendar"]} />);
 
-    expect(navLabels()).toEqual(["Settings"]);
+    expect(within(primaryNav()).queryAllByRole("link")).toHaveLength(0);
   });
 
   it("filters only the archived feature", () => {
@@ -188,21 +156,14 @@ describe("Sidebar", () => {
 
     expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Tasks" })).not.toBeInTheDocument();
+    expect(within(primaryNav()).queryByRole("link", { name: "Tasks" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Calendar" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
   });
 
   it("keeps archived features in the saved order when restored", () => {
     render(<Sidebar hiddenFeatures={["tasks"]} featureOrder={["calendar", "tasks", "home", "people"]} />);
 
-    expect(navLabels()).toEqual([
-      "Calendar",
-      "Home",
-      "People",
-      "Sticky notes",
-      "Settings",
-    ]);
+    expect(navLabels()).toEqual(["Calendar", "Home", "People", "Sticky notes"]);
   });
 
   it("hides the Calendar link when Calendar is archived", () => {
@@ -211,7 +172,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tasks" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Calendar" })).not.toBeInTheDocument();
+    expect(within(primaryNav()).queryByRole("link", { name: "Calendar" })).not.toBeInTheDocument();
   });
 
   it("marks the matching section active", () => {
@@ -223,20 +184,12 @@ describe("Sidebar", () => {
     );
     expect(screen.getByRole("link", { name: "People" })).not.toHaveAttribute("aria-current");
 
-    navigation.pathname = "/settings";
-    rerender(<Sidebar />);
-    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-
     navigation.pathname = "/calendar";
     rerender(<Sidebar />);
     expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
 
     navigation.pathname = "/people";
     rerender(<Sidebar />);
@@ -253,6 +206,15 @@ describe("Sidebar", () => {
       "page",
     );
     expect(screen.getByRole("link", { name: "People" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("leaves every nav link inactive on Settings", () => {
+    navigation.pathname = "/settings";
+    render(<Sidebar />);
+
+    for (const link of within(primaryNav()).getAllByRole("link")) {
+      expect(link).not.toHaveAttribute("aria-current");
+    }
   });
 });
 
@@ -286,28 +248,5 @@ describe("ArchivedFeatureBanner", () => {
     navigation.pathname = "/tasks";
     const { container } = render(<ArchivedFeatureBanner hiddenFeatures={["people"]} />);
     expect(container).toBeEmptyDOMElement();
-  });
-});
-
-describe("Sidebar sign out", () => {
-  it("hides the sign-out button when auth is not enabled", () => {
-    render(<Sidebar commit="8d8b8ba" />);
-    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
-  });
-
-  it("posts to logout and returns to the login page", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
-    vi.stubGlobal("fetch", fetchMock);
-    navigation.replace.mockClear();
-    navigation.refresh.mockClear();
-    const user = userEvent.setup();
-    render(<Sidebar authEnabled />);
-
-    await user.click(screen.getByRole("button", { name: "Sign out" }));
-
-    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
-    expect(navigation.refresh).toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", { method: "POST" });
-    vi.unstubAllGlobals();
   });
 });

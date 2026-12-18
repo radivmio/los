@@ -133,9 +133,26 @@ describe("responsive layout", () => {
     expect(css).toContain("@media (pointer: coarse), (max-width: 640px)");
   });
 
-  it("collapses nav labels on tablet so six features stay in one row", () => {
-    expect(css).toContain(".nav__item-label {\n    display: none;\n  }");
-    expect(css).toContain(".nav__item-label {\n    display: inline;\n  }");
+  it("lays out the primary nav as one uniform row of equal-width items", () => {
+    expect(css).toContain(
+      ".nav__item {\n    flex: 1 1 0;\n    min-width: 0;\n    justify-content: center;",
+    );
+    expect(css).toContain("flex-wrap: nowrap;");
+    expect(css).toContain(
+      ".nav__pending {\n  position: absolute;\n  top: 50%;\n  right: 12px;\n  width: 6px;\n  height: 6px;\n  margin-top: -3px;",
+    );
+  });
+
+  it("hides nav labels on phones while keeping equal-width icon buttons", () => {
+    expect(css).toContain(
+      "  .nav__item {\n    gap: 0;\n    padding: 8px 4px;\n  }\n\n  .nav__item-label {\n    display: none;\n  }",
+    );
+  });
+
+  it("keeps Settings out of the sidebar and in the main-column utility bar", () => {
+    expect(layout).toContain("<UtilityBar />");
+    expect(css).toContain(".utility-bar {\n  display: flex;\n  justify-content: flex-end;");
+    expect(css).toContain(".utility-bar__link--active,\n.utility-bar__link--active:hover {\n  background: var(--marigold);");
   });
 });
 
