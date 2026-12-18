@@ -13,6 +13,7 @@ import {
   PROJECT_ROLE_NOTES_MAX_LENGTH,
   PROJECT_ROLE_TITLE_MAX_LENGTH,
   parseProjectRoleDraft,
+  projectTaskAssignments,
   type Project,
   type ProjectRole,
   type ProjectRoleDraft,
@@ -66,8 +67,14 @@ export function ProjectRolesPanel({
   }
   const taskCountByRole = new Map<string, number>();
   for (const task of project.tasks) {
-    if (task.roleId) {
-      taskCountByRole.set(task.roleId, (taskCountByRole.get(task.roleId) ?? 0) + 1);
+    const roleIds = new Set<string>();
+    for (const assignment of projectTaskAssignments(task)) {
+      if (assignment.roleId) {
+        roleIds.add(assignment.roleId);
+      }
+    }
+    for (const roleId of roleIds) {
+      taskCountByRole.set(roleId, (taskCountByRole.get(roleId) ?? 0) + 1);
     }
   }
 

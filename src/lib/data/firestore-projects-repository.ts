@@ -20,6 +20,7 @@ import {
   type Project,
   type ProjectRole,
   type ProjectTask,
+  type ProjectTaskAssignment,
 } from "../domain/project";
 import { isEnergyLevel, isTaskStatus, isValidDueDate } from "../domain/task";
 import { StoreError } from "./store-error";
@@ -69,6 +70,21 @@ function parseRoleDocument(raw: unknown): ProjectRole {
   return { id, title, notes, personId };
 }
 
+function parseAssignmentDocument(raw: unknown): ProjectTaskAssignment {
+  if (!isRecord(raw)) {
+    throw new StoreError(
+      "Unexpected project task assignment: expected an object with personId and roleId.",
+    );
+  }
+  const { personId, roleId } = raw;
+  if (!isOptionalId(personId) || !isOptionalId(roleId)) {
+    throw new StoreError(
+      "Unexpected project task assignment: personId and roleId are invalid.",
+    );
+  }
+  return { personId, roleId };
+}
+
 function parseProjectTaskDocument(raw: unknown): ProjectTask {
   if (!isRecord(raw)) {
     throw new StoreError("Unexpected project task: expected an object.");
@@ -111,6 +127,15 @@ function parseProjectTaskDocument(raw: unknown): ProjectTask {
       "Unexpected project task: title, tags, timeMinutes, energy, dueDate, status, completedAt, roleId, assigneeId, createdAt, and updatedAt are invalid.",
     );
   }
+  let extraAssignments: ProjectTaskAssignment[] | undefined;
+  if (raw.extraAssignments !== undefined) {
+    if (!Array.isArray(raw.extraAssignments)) {
+      throw new StoreError(
+        "Unexpected project task: extraAssignments must be a list.",
+      );
+    }
+    extraAssignments = raw.extraAssignments.map(parseAssignmentDocument);
+  }
   return {
     id,
     title,
@@ -122,6 +147,7 @@ function parseProjectTaskDocument(raw: unknown): ProjectTask {
     completedAt,
     roleId,
     assigneeId,
+    ...(extraAssignments && extraAssignments.length > 0 ? { extraAssignments } : {}),
     createdAt,
     updatedAt,
   };
@@ -191,11 +217,21 @@ export function parseProjectDocument(id: string, data: unknown): Project {
   };
 }
 
+function cloneTask(task: ProjectTask): ProjectTask {
+  return {
+    ...task,
+    tags: [...task.tags],
+    ...(task.extraAssignments
+      ? { extraAssignments: task.extraAssignments.map((entry) => ({ ...entry })) }
+      : {}),
+  };
+}
+
 function cloneProject(project: Project): Project {
   return {
     ...project,
     roles: project.roles.map((role) => ({ ...role })),
-    tasks: project.tasks.map((task) => ({ ...task, tags: [...task.tags] })),
+    tasks: project.tasks.map(cloneTask),
   };
 }
 
@@ -207,7 +243,7 @@ function projectFields(project: Project) {
     startDate: project.startDate,
     dueDate: project.dueDate,
     roles: project.roles.map((role) => ({ ...role })),
-    tasks: project.tasks.map((task) => ({ ...task, tags: [...task.tags] })),
+    tasks: project.tasks.map(cloneTask),
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,
   };

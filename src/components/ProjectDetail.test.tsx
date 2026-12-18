@@ -135,7 +135,9 @@ describe("ProjectDetail", () => {
     );
 
     const list = screen.getByRole("list", { name: "Project tasks" });
-    const items = within(list).getAllByRole("listitem");
+    const items = within(list)
+      .getAllByRole("listitem")
+      .filter((item) => item.classList.contains("task-card"));
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("Draft plan");
     expect(items[0]).toHaveTextContent("#launch");
@@ -353,6 +355,77 @@ describe("ProjectDetail", () => {
     expect(within(item).getByText("Designer")).toBeInTheDocument();
     expect(within(item).queryByRole("combobox")).not.toBeInTheDocument();
     expect(within(item).queryByLabelText("Assigned person")).not.toBeInTheDocument();
+  });
+
+  it("shows multiple assignees, counts roles across extras, and lists them in the agenda", async () => {
+    const user = userEvent.setup();
+    const base = makeProject();
+    const multiProject = makeProject({
+      roles: [
+        ...base.roles,
+        { id: "r2", title: "Engineer", notes: "Builds it", personId: "person2" },
+      ],
+      tasks: [
+        {
+          ...base.tasks[0],
+          extraAssignments: [{ personId: "person2", roleId: "r2" }],
+        },
+        base.tasks[1],
+      ],
+    });
+    const toggled = makeProject({
+      ...multiProject,
+      tasks: multiProject.tasks.map((task) =>
+        task.id === "t1"
+          ? { ...task, status: "done", completedAt: "2026-12-18T12:00:00.000Z" }
+          : task,
+      ),
+    });
+    fetchMock.mockResolvedValueOnce(Response.json({ project: toggled }));
+
+    renderDetail(multiProject);
+
+    const list = screen.getByRole("list", { name: "Project tasks" });
+    const [firstTask] = within(list)
+      .getAllByRole("listitem")
+      .filter((item) => item.classList.contains("task-card"));
+    const peopleList = within(firstTask).getByRole("list", {
+      name: "People assigned to Draft plan",
+    });
+    const peopleItems = within(peopleList)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent ?? "");
+    expect(peopleItems).toHaveLength(2);
+    expect(peopleItems[0]).toContain("Maya Okafor");
+    expect(peopleItems[0]).toContain("Lead");
+    expect(peopleItems[1]).toContain("Noah Silva");
+    expect(peopleItems[1]).toContain("Engineer");
+
+    await user.click(screen.getByRole("button", { name: "Mark Draft plan as done" }));
+    expect(await screen.findByText("Draft plan marked done.")).toBeInTheDocument();
+    const [, toggleInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(toggleInit.body))).toMatchObject({
+      roleId: "r1",
+      assigneeId: "person1",
+      extraAssignments: [{ personId: "person2", roleId: "r2" }],
+    });
+
+    await user.click(screen.getByRole("tab", { name: "Roles & people" }));
+    const roles = screen.getByRole("list", { name: "Project roles" });
+    const roleItems = within(roles).getAllByRole("listitem");
+    expect(roleItems[0]).toHaveTextContent("Lead");
+    expect(roleItems[0]).toHaveTextContent("1 task");
+    expect(roleItems[1]).toHaveTextContent("Engineer");
+    expect(roleItems[1]).toHaveTextContent("1 task");
+
+    await user.click(screen.getByRole("tab", { name: "Calendar" }));
+    const grid = screen.getByRole("grid", { name: "Website relaunch — December 2026" });
+    await user.click(
+      within(grid).getByRole("gridcell", { name: /Sunday, 20 December 2026/ }),
+    );
+    const agenda = screen.getByRole("complementary", { name: /Sunday, 20 December 2026/ });
+    expect(agenda).toHaveTextContent("Lead, Engineer");
+    expect(agenda).toHaveTextContent("Maya Okafor, Noah Silva");
   });
 
   it("toggles a task done, removes a task, and handles calendar entries", async () => {

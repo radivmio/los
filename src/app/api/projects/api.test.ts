@@ -440,6 +440,67 @@ describe("projects API", () => {
     );
   });
 
+  it("moves an inbox task with multiple people and their project roles", async () => {
+    const project = await createSeededProject();
+    const leadAdded = await addRoleRoute(
+      jsonRequest("POST", { title: "Lead", personId: "p1" }),
+      context(project.id),
+    );
+    const { project: withLead } = await leadAdded.json();
+    const leadId = withLead.roles[0].id;
+    const engineerAdded = await addRoleRoute(
+      jsonRequest("POST", { title: "Engineer", personId: "p2" }),
+      context(project.id),
+    );
+    const { project: withEngineer } = await engineerAdded.json();
+    const engineerId = withEngineer.roles[1].id;
+    await mocks.tasks!.insert(makeInboxTask());
+
+    const moved = await addTaskRoute(
+      jsonRequest("POST", {
+        ...validTask(),
+        assignees: [
+          { personId: "p1", roleId: leadId },
+          { personId: "p2", roleId: engineerId },
+        ],
+        fromTaskId: "inbox1",
+      }),
+      context(project.id),
+    );
+    expect(moved.status).toBe(201);
+    const { project: withMovedTask } = await moved.json();
+    expect(withMovedTask.tasks[0]).toMatchObject({
+      id: "inbox1",
+      roleId: leadId,
+      assigneeId: "p1",
+      extraAssignments: [{ personId: "p2", roleId: engineerId }],
+      createdAt: "2026-12-10T08:00:00.000Z",
+    });
+    await expect(mocks.tasks!.get("inbox1")).resolves.toBeNull();
+
+    const preserved = await updateTaskRoute(
+      jsonRequest("PATCH", { ...validTask(), status: "done", roleId: leadId, assigneeId: "p1" }),
+      taskContext(project.id, "inbox1"),
+    );
+    const { project: withPreservedExtras } = await preserved.json();
+    expect(withPreservedExtras.tasks[0]).toMatchObject({
+      status: "done",
+      extraAssignments: [{ personId: "p2", roleId: engineerId }],
+    });
+
+    const invalidExtras = await addTaskRoute(
+      jsonRequest("POST", {
+        ...validTask(),
+        roleId: leadId,
+        assigneeId: "p1",
+        extraAssignments: [{ personId: "missing", roleId: "missing" }],
+      }),
+      context(project.id),
+    );
+    expect(invalidExtras.status).toBe(400);
+    expect((await invalidExtras.json()).error.fields.assignees).toMatch(/Choose roles/);
+  });
+
   it("rejects missing or malformed source tasks when moving from the inbox", async () => {
     const project = await createSeededProject();
 

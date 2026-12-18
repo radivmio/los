@@ -410,65 +410,58 @@ describe("TasksClient", () => {
     );
   });
 
-  it("edits an inbox task in place and keeps its status", async () => {
-    const user = userEvent.setup();
-    const task = makeTask({
-      status: "done",
-      completedAt: "2026-12-17T10:00:00.000Z",
-    });
-    const updated = makeTask({
-      title: "Call the credit union",
-      tags: ["admin", "money"],
-      timeMinutes: 20,
-      energy: "low",
-      dueDate: "2026-12-22",
-      status: "done",
-      completedAt: "2026-12-17T10:00:00.000Z",
-    });
-    fetchMock.mockResolvedValueOnce(Response.json({ task: updated }));
+  async function openDelegate(
+    user: ReturnType<typeof userEvent.setup>,
+    title = "Call the bank",
+  ) {
+    await user.click(screen.getByRole("button", { name: `Delegate ${title}` }));
+    const dialog = screen.getByRole("dialog", { name: `Delegate ${title}` });
+    const form = within(
+      within(dialog).getByRole("form", { name: `Delegate ${title}` }),
+    );
+    return { dialog, form };
+  }
 
+  it("replaces the inbox Edit action with Delegate", () => {
+    render(<TasksClient initialTasks={[makeTask()]} projects={[makeProject()]} people={people} />);
+
+    expect(screen.getByRole("button", { name: "Delegate Call the bank" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Edit/ })).not.toBeInTheDocument();
+  });
+
+  it("opens the delegate dialog, shows role chips, and validates before calling the API", async () => {
+    const user = userEvent.setup();
     render(
       <TasksClient
-        initialTasks={[task]}
+        initialTasks={[makeTask()]}
         projects={[makeProject()]}
         people={people}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "Edit Call the bank" }));
-    const form = within(screen.getByRole("form", { name: "Edit Call the bank" }));
+    const { form } = await openDelegate(user);
 
-    await user.clear(form.getByLabelText("Title"));
-    await user.type(form.getByLabelText("Title"), "Call the credit union");
-    await user.clear(form.getByLabelText("Tags"));
-    await user.type(form.getByLabelText("Tags"), "admin, money");
-    await user.clear(form.getByLabelText("Time needed (min)"));
-    await user.type(form.getByLabelText("Time needed (min)"), "20");
-    await user.selectOptions(form.getByLabelText("Energy needed"), "low");
-    fireEvent.change(form.getByLabelText("Due date"), {
-      target: { value: "2026-12-22" },
-    });
-    await user.click(form.getByRole("button", { name: "Save task" }));
+    await user.click(form.getByRole("button", { name: "Delegate task" }));
+    expect(form.getByText("Choose a project.")).toBeInTheDocument();
+    expect(form.getByText("Choose at least one person.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
 
-    expect(await screen.findByText("Call the credit union updated.")).toBeInTheDocument();
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("/api/tasks/t1");
-    expect(init.method).toBe("PATCH");
-    expect(JSON.parse(String(init.body))).toEqual({
-      title: "Call the credit union",
-      tags: ["admin", "money"],
-      timeMinutes: 20,
-      energy: "low",
-      dueDate: "2026-12-22",
-      status: "done",
-    });
+    await user.selectOptions(form.getByLabelText("Project"), "p1");
+    expect(form.queryByText("Choose a project.")).not.toBeInTheDocument();
+    expect(form.getByText("Lead")).toBeInTheDocument();
+    expect(form.getByText("No project role")).toBeInTheDocument();
+
+    await user.click(form.getByRole("button", { name: "Delegate task" }));
+    expect(form.getByText("Choose at least one person.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.click(form.getByRole("button", { name: "Cancel" }));
     expect(
-      screen.getByRole("heading", { level: 3, name: "Call the credit union" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("form", { name: "Edit Call the bank" })).not.toBeInTheDocument();
-    expect(refresh).not.toHaveBeenCalled();
+      screen.queryByRole("dialog", { name: "Delegate Call the bank" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delegate Call the bank" })).toHaveFocus();
   });
 
-  it("moves an inbox task to a project with a role and assignee", async () => {
+  it("delegates an inbox task to one person with their project role", async () => {
     const user = userEvent.setup();
     const task = makeTask({
       title: "Draft plan",
@@ -487,16 +480,11 @@ describe("TasksClient", () => {
         people={people}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "Edit Draft plan" }));
-    const form = within(screen.getByRole("form", { name: "Edit Draft plan" }));
+    const { form } = await openDelegate(user, "Draft plan");
 
     await user.selectOptions(form.getByLabelText("Project"), "p1");
-    expect(
-      form.getByText("Saving moves this task out of Inbox and onto Website relaunch."),
-    ).toBeInTheDocument();
-    await user.selectOptions(form.getByLabelText("Role"), "r1");
-    expect(form.getByLabelText("Assigned to")).toHaveValue("person1");
-    await user.click(form.getByRole("button", { name: "Save task" }));
+    await user.click(form.getByLabelText("Maya Okafor"));
+    await user.click(form.getByRole("button", { name: "Delegate task" }));
 
     expect(await screen.findByText("Draft plan moved to Website relaunch.")).toBeInTheDocument();
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -518,34 +506,81 @@ describe("TasksClient", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("validates edited task fields before calling the API and can cancel", async () => {
+  it("delegates an inbox task to multiple people and binds each person's role", async () => {
     const user = userEvent.setup();
+    const project = makeProject({
+      roles: [
+        { id: "r1", title: "Lead", notes: "Runs the plan", personId: "person1" },
+        { id: "r2", title: "Engineer", notes: "Builds it", personId: "person2" },
+      ],
+    });
+    fetchMock.mockResolvedValueOnce(Response.json({ project }, { status: 201 }));
+
     render(
       <TasksClient
         initialTasks={[makeTask()]}
-        projects={[makeProject()]}
+        projects={[project]}
         people={people}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "Edit Call the bank" }));
-    const form = within(screen.getByRole("form", { name: "Edit Call the bank" }));
+    const { form } = await openDelegate(user);
 
-    await user.clear(form.getByLabelText("Title"));
-    await user.clear(form.getByLabelText("Tags"));
-    await user.click(form.getByRole("button", { name: "Save task" }));
+    await user.selectOptions(form.getByLabelText("Project"), "p1");
+    expect(form.getByText("Lead")).toBeInTheDocument();
+    expect(form.getByText("Engineer")).toBeInTheDocument();
+    await user.click(form.getByLabelText("Maya Okafor"));
+    await user.click(form.getByLabelText("Noah Silva"));
+    await user.click(form.getByRole("button", { name: "Delegate task" }));
 
-    expect(form.getByText("Title is required.")).toBeInTheDocument();
-    expect(form.getByText("Add at least one tag.")).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    await user.click(form.getByRole("button", { name: "Cancel" }));
-    expect(
-      screen.getByRole("heading", { level: 3, name: "Call the bank" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("form", { name: "Edit Call the bank" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Call the bank moved to Website relaunch.")).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/projects/p1/tasks");
+    expect(JSON.parse(String(init.body))).toEqual({
+      title: "Call the bank",
+      tags: ["admin", "phone"],
+      timeMinutes: 30,
+      energy: "medium",
+      dueDate: "2026-12-20",
+      status: "open",
+      roleId: "r1",
+      assigneeId: "person1",
+      extraAssignments: [{ personId: "person2", roleId: "r2" }],
+      fromTaskId: "t1",
+    });
+    expect(screen.queryByRole("button", { name: "Delegate Call the bank" })).not.toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the edit form open and reports API errors when saving fails", async () => {
+  it("keeps a role-less extra person unbound when sending assignments", async () => {
+    const user = userEvent.setup();
+    const project = makeProject();
+    fetchMock.mockResolvedValueOnce(Response.json({ project }, { status: 201 }));
+
+    render(
+      <TasksClient
+        initialTasks={[makeTask()]}
+        projects={[project]}
+        people={people}
+      />,
+    );
+    const { form } = await openDelegate(user);
+    await user.selectOptions(form.getByLabelText("Project"), "p1");
+    expect(form.getByText("Lead")).toBeInTheDocument();
+    expect(form.getByText("No project role")).toBeInTheDocument();
+    await user.click(form.getByLabelText("Noah Silva"));
+    await user.click(form.getByLabelText("Maya Okafor"));
+    await user.click(form.getByRole("button", { name: "Delegate task" }));
+
+    await screen.findByText("Call the bank moved to Website relaunch.");
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      roleId: "r1",
+      assigneeId: "person1",
+      extraAssignments: [{ personId: "person2", roleId: null }],
+    });
+  });
+
+  it("keeps the delegate dialog open and reports API errors when delegating fails", async () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValueOnce(
       Response.json(
@@ -567,15 +602,16 @@ describe("TasksClient", () => {
         people={people}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "Edit Call the bank" }));
-    const form = within(screen.getByRole("form", { name: "Edit Call the bank" }));
+    const { dialog, form } = await openDelegate(user);
     await user.selectOptions(form.getByLabelText("Project"), "p1");
-    await user.click(form.getByRole("button", { name: "Save task" }));
+    await user.click(form.getByLabelText("Maya Okafor"));
+    await user.click(form.getByRole("button", { name: "Delegate task" }));
 
     expect(await form.findByRole("alert")).toHaveTextContent(
       "This task is already on the project.",
     );
-    expect(form.getByLabelText("Title")).toHaveValue("Call the bank");
+    expect(dialog).toBeInTheDocument();
+    expect(form.getByLabelText("Maya Okafor")).toBeChecked();
     expect(refresh).not.toHaveBeenCalled();
   });
 });

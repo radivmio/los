@@ -512,6 +512,224 @@ describe("projects service", () => {
     );
   });
 
+  it("adds and updates multi-person task assignments and preserves extras when omitted", async () => {
+    const project = await seedProject();
+    let current = await projects.addProjectRole(
+      project.id,
+      { title: "Lead", personId: "p1" },
+      NOW,
+      repository,
+      people,
+    );
+    current = await projects.addProjectRole(
+      project.id,
+      { title: "Engineer", personId: "p2" },
+      NOW,
+      repository,
+      people,
+    );
+    const [lead, engineer] = current.roles;
+
+    current = await projects.addProjectTask(
+      project.id,
+      {
+        ...validTask,
+        assignees: [
+          { personId: "p1", roleId: lead.id },
+          { personId: "p2", roleId: engineer.id },
+        ],
+      },
+      NOW,
+      repository,
+      people,
+    );
+    const taskId = current.tasks[0].id;
+    expect(current.tasks[0]).toMatchObject({
+      roleId: lead.id,
+      assigneeId: "p1",
+      extraAssignments: [{ personId: "p2", roleId: engineer.id }],
+    });
+
+    const legacy = await projects.updateProjectTask(
+      project.id,
+      taskId,
+      { ...validTask, roleId: lead.id, assigneeId: "p1" },
+      NOW,
+      repository,
+      people,
+    );
+    expect(legacy.tasks[0]).toMatchObject({
+      roleId: lead.id,
+      assigneeId: "p1",
+      extraAssignments: [{ personId: "p2", roleId: engineer.id }],
+    });
+
+    const cleared = await projects.updateProjectTask(
+      project.id,
+      taskId,
+      { ...validTask, roleId: lead.id, assigneeId: "p1", extraAssignments: [] },
+      NOW,
+      repository,
+      people,
+    );
+    expect(cleared.tasks[0]).not.toHaveProperty("extraAssignments");
+
+    const swapped = await projects.updateProjectTask(
+      project.id,
+      taskId,
+      {
+        ...validTask,
+        assignees: [
+          { personId: "p2", roleId: engineer.id },
+          { personId: "p1", roleId: lead.id },
+        ],
+      },
+      NOW,
+      repository,
+      people,
+    );
+    expect(swapped.tasks[0]).toMatchObject({
+      roleId: engineer.id,
+      assigneeId: "p2",
+      extraAssignments: [{ personId: "p1", roleId: lead.id }],
+    });
+  });
+
+  it("validates extra roles and people before writing task assignments", async () => {
+    const project = await seedProject();
+    const withRole = await projects.addProjectRole(
+      project.id,
+      { title: "Lead", personId: "p1" },
+      NOW,
+      repository,
+      people,
+    );
+    const roleId = withRole.roles[0].id;
+    const other = await seedProject();
+    const otherWithRole = await projects.addProjectRole(
+      other.id,
+      { title: "Lead", personId: "p1" },
+      NOW,
+      repository,
+      people,
+    );
+    const foreignRoleId = otherWithRole.roles[0].id;
+
+    await fieldError(
+      projects.addProjectTask(
+        project.id,
+        {
+          ...validTask,
+          roleId,
+          assigneeId: "p1",
+          extraAssignments: [{ personId: "p2", roleId: foreignRoleId }],
+        },
+        NOW,
+        repository,
+        people,
+      ),
+      "assignees",
+      /Choose roles from this project/,
+    );
+    await fieldError(
+      projects.addProjectTask(
+        project.id,
+        {
+          ...validTask,
+          roleId,
+          assigneeId: "p1",
+          extraAssignments: [{ personId: "missing", roleId: null }],
+        },
+        NOW,
+        repository,
+        people,
+      ),
+      "assignees",
+      /Choose people from People/,
+    );
+    await expect(projects.findProject(project.id, repository)).resolves.toMatchObject({
+      tasks: [],
+    });
+  });
+
+  it("clears removed roles from extra assignments and promotes the next assignment", async () => {
+    const project = await seedProject();
+    let current = await projects.addProjectRole(
+      project.id,
+      { title: "Lead", personId: "p1" },
+      NOW,
+      repository,
+      people,
+    );
+    current = await projects.addProjectRole(
+      project.id,
+      { title: "Engineer", personId: "p2" },
+      NOW,
+      repository,
+      people,
+    );
+    const [lead, engineer] = current.roles;
+
+    current = await projects.addProjectTask(
+      project.id,
+      {
+        ...validTask,
+        assignees: [
+          { personId: null, roleId: lead.id },
+          { personId: "p2", roleId: engineer.id },
+        ],
+      },
+      NOW,
+      repository,
+      people,
+    );
+    const taskId = current.tasks[0].id;
+    expect(current.tasks[0]).toMatchObject({
+      roleId: lead.id,
+      assigneeId: null,
+      extraAssignments: [{ personId: "p2", roleId: engineer.id }],
+    });
+
+    const removedLead = await projects.removeProjectRole(
+      project.id,
+      lead.id,
+      NOW,
+      repository,
+    );
+    expect(removedLead.tasks[0]).toMatchObject({
+      id: taskId,
+      roleId: engineer.id,
+      assigneeId: "p2",
+    });
+    expect(removedLead.tasks[0]).not.toHaveProperty("extraAssignments");
+
+    current = await projects.updateProjectTask(
+      project.id,
+      taskId,
+      {
+        ...validTask,
+        assignees: [
+          { personId: "p1", roleId: null },
+          { personId: "p2", roleId: engineer.id },
+        ],
+      },
+      NOW,
+      repository,
+      people,
+    );
+    const removedEngineer = await projects.removeProjectRole(
+      project.id,
+      engineer.id,
+      NOW,
+      repository,
+    );
+    expect(removedEngineer.tasks[0]).toMatchObject({
+      roleId: null,
+      assigneeId: "p1",
+      extraAssignments: [{ personId: "p2", roleId: null }],
+    });
+  });
+
   it("validates task role and assignee against this project and People", async () => {
     const project = await seedProject();
     const other = await seedProject();

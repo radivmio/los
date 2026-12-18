@@ -40,6 +40,11 @@ export interface ProjectRole {
   personId: string | null;
 }
 
+export interface ProjectTaskAssignment {
+  personId: string | null;
+  roleId: string | null;
+}
+
 export interface ProjectTask {
   id: string;
   title: string;
@@ -55,6 +60,11 @@ export interface ProjectTask {
   roleId: string | null;
   /** Person responsible for the task, if any. */
   assigneeId: string | null;
+  /**
+   * Additional people/roles bound to the task beyond the primary
+   * `assigneeId`/`roleId`. Absent when the task has a single assignment.
+   */
+  extraAssignments?: ProjectTaskAssignment[];
   createdAt: string;
   updatedAt: string;
 }
@@ -97,6 +107,11 @@ export interface ProjectTaskDraft {
   status: TaskStatus;
   roleId: string | null;
   assigneeId: string | null;
+  /**
+   * Extra assignments after the primary `roleId`/`assigneeId`. Present only
+   * when the request provided an assignment list.
+   */
+  extraAssignments?: ProjectTaskAssignment[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -316,6 +331,54 @@ function readProjectTaskStatus(value: unknown, errors: Record<string, string>): 
   return value;
 }
 
+function readAssignmentId(
+  value: unknown,
+  field: string,
+  label: string,
+  errors: Record<string, string>,
+): string | null {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+  if (typeof value !== "string" || value.trim().length === 0) {
+    errors[field] = `${label} must be text.`;
+    return null;
+  }
+  return value.trim();
+}
+
+function readAssignmentList(
+  value: unknown,
+  field: string,
+  errors: Record<string, string>,
+): ProjectTaskAssignment[] {
+  if (!Array.isArray(value)) {
+    errors[field] = "Assignments must be a list.";
+    return [];
+  }
+  const assignments: ProjectTaskAssignment[] = [];
+  for (const entry of value) {
+    if (!isRecord(entry)) {
+      errors[field] = "Each assignment must be an object with personId and roleId.";
+      continue;
+    }
+    const personId = readAssignmentId(entry.personId, field, "Person", errors);
+    const roleId = readAssignmentId(entry.roleId, field, "Role", errors);
+    if (personId === null && roleId === null) {
+      continue;
+    }
+    const duplicate = assignments.some((existing) =>
+      personId !== null
+        ? existing.personId === personId
+        : existing.personId === null && existing.roleId === roleId,
+    );
+    if (!duplicate) {
+      assignments.push({ personId, roleId });
+    }
+  }
+  return assignments;
+}
+
 export function parseProjectTaskDraft(input: unknown): ProjectTaskDraft {
   const source = isRecord(input) ? input : {};
   const errors: Record<string, string> = {};
@@ -326,13 +389,94 @@ export function parseProjectTaskDraft(input: unknown): ProjectTaskDraft {
   const energy = readProjectTaskEnergy(source.energy, errors);
   const dueDate = readProjectTaskDueDate(source.dueDate, errors);
   const status = readProjectTaskStatus(source.status, errors);
-  const roleId = readOptionalId(source.roleId, "roleId", "Role", errors);
-  const assigneeId = readOptionalId(source.assigneeId, "assigneeId", "Assignee", errors);
+
+  let roleId: string | null;
+  let assigneeId: string | null;
+  let extraAssignments: ProjectTaskAssignment[] | undefined;
+  let extraProvided = false;
+
+  if (source.assignees !== undefined) {
+    const assignments = readAssignmentList(source.assignees, "assignees", errors);
+    const [primary, ...rest] = assignments;
+    roleId = primary?.roleId ?? null;
+    assigneeId = primary?.personId ?? null;
+    extraAssignments = rest;
+    extraProvided = true;
+  } else {
+    roleId = readOptionalId(source.roleId, "roleId", "Role", errors);
+    assigneeId = readOptionalId(source.assigneeId, "assigneeId", "Assignee", errors);
+    if (source.extraAssignments !== undefined) {
+      extraAssignments = readAssignmentList(
+        source.extraAssignments,
+        "extraAssignments",
+        errors,
+      );
+      extraProvided = true;
+    }
+    if (
+      roleId === null &&
+      assigneeId === null &&
+      extraAssignments &&
+      extraAssignments.length > 0
+    ) {
+      const [primary, ...rest] = extraAssignments;
+      roleId = primary.roleId;
+      assigneeId = primary.personId;
+      extraAssignments = rest;
+    }
+  }
 
   if (Object.keys(errors).length > 0) {
     throw new ValidationError(errors);
   }
-  return { title, tags, timeMinutes, energy, dueDate, status, roleId, assigneeId };
+  const draft: ProjectTaskDraft = {
+    title,
+    tags,
+    timeMinutes,
+    energy,
+    dueDate,
+    status,
+    roleId,
+    assigneeId,
+  };
+  if (extraProvided) {
+    draft.extraAssignments = extraAssignments ?? [];
+  }
+  return draft;
+}
+
+/** Primary assignment first, then any extra assignments, deduplicated. */
+export function projectTaskAssignments(
+  task: Pick<ProjectTask, "roleId" | "assigneeId" | "extraAssignments">,
+): ProjectTaskAssignment[] {
+  const source: ProjectTaskAssignment[] = [];
+  if (task.roleId !== null || task.assigneeId !== null) {
+    source.push({ personId: task.assigneeId, roleId: task.roleId });
+  }
+  if (task.extraAssignments) {
+    source.push(...task.extraAssignments);
+  }
+  const assignments: ProjectTaskAssignment[] = [];
+  const seenPeople = new Set<string>();
+  const seenRoles = new Set<string>();
+  for (const entry of source) {
+    if (entry.personId === null && entry.roleId === null) {
+      continue;
+    }
+    if (entry.personId !== null) {
+      if (seenPeople.has(entry.personId)) {
+        continue;
+      }
+      seenPeople.add(entry.personId);
+    } else if (entry.roleId !== null) {
+      if (seenRoles.has(entry.roleId)) {
+        continue;
+      }
+      seenRoles.add(entry.roleId);
+    }
+    assignments.push({ personId: entry.personId, roleId: entry.roleId });
+  }
+  return assignments;
 }
 
 /** Active projects first, then soonest due date, then name. */
@@ -381,8 +525,10 @@ export function projectPeopleCount(project: Project): number {
     }
   }
   for (const task of project.tasks) {
-    if (task.assigneeId) {
-      people.add(task.assigneeId);
+    for (const assignment of projectTaskAssignments(task)) {
+      if (assignment.personId) {
+        people.add(assignment.personId);
+      }
     }
   }
   return people.size;

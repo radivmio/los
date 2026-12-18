@@ -15,7 +15,7 @@ import {
   type CalendarMonth,
 } from "@/lib/domain/calendar";
 import type { Person } from "@/lib/domain/person";
-import type { Project } from "@/lib/domain/project";
+import { projectTaskAssignments, type Project } from "@/lib/domain/project";
 import { ENERGY_LABELS } from "@/lib/domain/task";
 import { formatDuration } from "@/lib/format";
 
@@ -212,10 +212,24 @@ export function ProjectCalendar({
                 const task = taskByEntryId.get(entry.id);
                 const done = entry.status === "done";
                 const energyTone = entry.energy ?? "none";
-                const role = task?.roleId ? roleById.get(task.roleId) : undefined;
-                const assignee = task?.assigneeId
-                  ? personById.get(task.assigneeId)
-                  : undefined;
+                const roleTitles: string[] = [];
+                const assigneeNames: string[] = [];
+                if (task) {
+                  for (const assignment of projectTaskAssignments(task)) {
+                    const role = assignment.roleId
+                      ? roleById.get(assignment.roleId)
+                      : undefined;
+                    if (role && !roleTitles.includes(role.title)) {
+                      roleTitles.push(role.title);
+                    }
+                    const person = assignment.personId
+                      ? personById.get(assignment.personId)
+                      : undefined;
+                    if (person && !assigneeNames.includes(person.name)) {
+                      assigneeNames.push(person.name);
+                    }
+                  }
+                }
                 return (
                   <li
                     key={entry.id}
@@ -267,16 +281,16 @@ export function ProjectCalendar({
                             </dd>
                           </div>
                         )}
-                        {role && (
+                        {roleTitles.length > 0 && (
                           <div className="calendar-agenda__meta-item">
                             <dt>Role</dt>
-                            <dd>{role.title}</dd>
+                            <dd>{roleTitles.join(", ")}</dd>
                           </div>
                         )}
-                        {assignee && (
+                        {assigneeNames.length > 0 && (
                           <div className="calendar-agenda__meta-item">
                             <dt>Assigned</dt>
-                            <dd>{assignee.name}</dd>
+                            <dd>{assigneeNames.join(", ")}</dd>
                           </div>
                         )}
                       </dl>

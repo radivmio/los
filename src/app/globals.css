@@ -4849,13 +4849,34 @@ canvas {
   min-width: 0;
 }
 
-.project-task__assignee {
+.project-task__people {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  margin-top: 12px;
+}
+
+.project-task__person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px 4px 6px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-muted);
   font-size: 0.8125rem;
-  color: var(--ink-muted);
   overflow-wrap: anywhere;
+}
+
+.project-task__person-name {
+  font-weight: 650;
+}
+
+.project-task__person .role-chip {
+  font-size: 0.6875rem;
 }
 
 /* Roles */
@@ -4943,7 +4964,7 @@ canvas {
   padding: 2px 0;
 }
 
-/* Inbox task editing and linking to a project */
+/* Inbox delegation dialog */
 .task-card__actions {
   display: flex;
   align-items: center;
@@ -4952,47 +4973,105 @@ canvas {
   justify-content: flex-end;
 }
 
-.task-card--editing {
-  grid-column: 1 / -1;
-}
-
-.task-edit {
-  display: grid;
-  gap: 14px;
-  padding: 2px 0;
-}
-
-.task-edit__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.task-edit__wide {
-  grid-column: 1 / -1;
-}
-
-.task-edit__actions {
+.delegate-dialog {
+  width: min(540px, 100%);
+  max-height: min(90vh, 760px);
+  overflow-y: auto;
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 2px;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 22px 18px;
 }
 
-.task-edit__project-note {
-  font-size: 0.8125rem;
+.delegate-dialog h2 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.delegate-dialog__desc {
+  margin-top: 6px;
+  font-size: 13.5px;
   color: var(--ink-muted);
   line-height: 1.45;
 }
 
+.delegate-form {
+  min-width: 0;
+}
+
+.delegate-people {
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.delegate-people legend {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+
+.delegate-people__list {
+  display: grid;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.delegate-people__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.delegate-people__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.delegate-people__option input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.delegate-people__name {
+  overflow-wrap: anywhere;
+}
+
+.delegate-people__norole {
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.delegate-dialog__actions {
+  justify-content: flex-end;
+}
+
 @media (max-width: 640px) {
-  .task-edit__grid {
-    grid-template-columns: minmax(0, 1fr);
+  .delegate-dialog {
+    padding: 18px 16px 14px;
   }
 
-  .task-edit__actions .btn {
+  .delegate-dialog__actions .btn {
     flex: 1 1 auto;
   }
 }

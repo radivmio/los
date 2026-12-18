@@ -196,6 +196,48 @@ describe("parseProjectDocument", () => {
       ),
     ).toThrow(/duplicate task ids/);
   });
+
+  it("parses and validates optional extra task assignments", () => {
+    const baseTask = makeProject().tasks[0];
+    const parsed = parseProjectDocument(
+      "proj1",
+      storedDocument({
+        tasks: [
+          {
+            ...baseTask,
+            extraAssignments: [
+              { personId: "p2", roleId: "r2" },
+              { personId: "p3", roleId: null },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(parsed.tasks[0].extraAssignments).toEqual([
+      { personId: "p2", roleId: "r2" },
+      { personId: "p3", roleId: null },
+    ]);
+
+    const empty = parseProjectDocument(
+      "proj1",
+      storedDocument({ tasks: [{ ...baseTask, extraAssignments: [] }] }),
+    );
+    expect(empty.tasks[0]).not.toHaveProperty("extraAssignments");
+
+    for (const extraAssignments of [
+      "nope",
+      ["nope"],
+      [{ personId: 2, roleId: null }],
+      [{ personId: "p2", roleId: "" }],
+    ]) {
+      expect(() =>
+        parseProjectDocument(
+          "proj1",
+          storedDocument({ tasks: [{ ...baseTask, extraAssignments }] }),
+        ),
+      ).toThrow(StoreError);
+    }
+  });
 });
 
 describe("Firestore project repository", () => {
@@ -216,6 +258,35 @@ describe("Firestore project repository", () => {
     const stored = fake.documents.get(PROJECTS_COLLECTION)?.get("proj1");
     expect(stored).toEqual(storedDocument());
     expect(stored).not.toHaveProperty("id");
+  });
+
+  it("stores and clones optional extra task assignments", async () => {
+    const project = makeProject();
+    const withExtras: Project = {
+      ...project,
+      tasks: [
+        {
+          ...project.tasks[0],
+          extraAssignments: [{ personId: "p2", roleId: "r2" }],
+        },
+      ],
+    };
+    const created = await repository.insert(withExtras);
+    expect(created.tasks[0].extraAssignments).toEqual([{ personId: "p2", roleId: "r2" }]);
+    created.tasks[0].extraAssignments![0].personId = "changed";
+    const stored = await repository.get("proj1");
+    expect(stored?.tasks[0].extraAssignments).toEqual([{ personId: "p2", roleId: "r2" }]);
+
+    await repository.update("proj1", (current) => ({
+      ...current,
+      tasks: current.tasks.map((task) => {
+        const rest = { ...task };
+        delete rest.extraAssignments;
+        return rest;
+      }),
+    }));
+    const cleared = await repository.get("proj1");
+    expect(cleared?.tasks[0]).not.toHaveProperty("extraAssignments");
   });
 
   it("updates a project inside a transaction", async () => {

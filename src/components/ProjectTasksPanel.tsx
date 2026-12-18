@@ -16,6 +16,7 @@ import {
   PROJECT_TASK_TIME_MINUTES_MIN,
   PROJECT_TASK_TITLE_MAX_LENGTH,
   parseProjectTaskDraft,
+  projectTaskAssignments,
   type Project,
   type ProjectTask,
   type ProjectTaskDraft,
@@ -40,6 +41,7 @@ interface ProjectTasksPanelProps {
 type StatusFilter = "all" | TaskStatus;
 
 function draftFromTask(task: ProjectTask, overrides: Partial<ProjectTaskDraft> = {}): ProjectTaskDraft {
+  const [primary, ...extras] = projectTaskAssignments(task);
   return {
     title: task.title,
     tags: [...task.tags],
@@ -47,8 +49,9 @@ function draftFromTask(task: ProjectTask, overrides: Partial<ProjectTaskDraft> =
     energy: task.energy,
     dueDate: task.dueDate,
     status: task.status,
-    roleId: task.roleId,
-    assigneeId: task.assigneeId,
+    roleId: primary?.roleId ?? null,
+    assigneeId: primary?.personId ?? null,
+    ...(extras.length > 0 ? { extraAssignments: extras } : {}),
     ...overrides,
   };
 }
@@ -543,8 +546,11 @@ export function ProjectTasksPanel({
           <ul className="task-list" aria-label="Project tasks">
             {visibleTasks.map((task) => {
               const done = task.status === "done";
-              const role = task.roleId ? roleById.get(task.roleId) : undefined;
-              const assignee = task.assigneeId ? personById.get(task.assigneeId) : undefined;
+              const assignments = projectTaskAssignments(task).map((entry) => ({
+                key: `${entry.personId ?? "nobody"}:${entry.roleId ?? "norole"}`,
+                person: entry.personId ? personById.get(entry.personId) : undefined,
+                role: entry.roleId ? roleById.get(entry.roleId) : undefined,
+              }));
               return (
                 <li key={task.id} className={`card task-card${done ? " task-card--done" : ""}`}>
                   <div className="task-card__head">
@@ -615,15 +621,30 @@ export function ProjectTasksPanel({
                         </span>
                       </dd>
                     </div>
-                    {role && (
-                      <div className="task-meta__item">
-                        <dt>Role</dt>
-                        <dd>
-                          <span className="role-chip">{role.title}</span>
-                        </dd>
-                      </div>
-                    )}
                   </dl>
+
+                  {assignments.length > 0 && (
+                    <ul
+                      className="project-task__people"
+                      aria-label={`People assigned to ${task.title}`}
+                    >
+                      {assignments.map((assignment) => (
+                        <li key={assignment.key} className="project-task__person">
+                          {assignment.person && (
+                            <Avatar name={assignment.person.name} size="sm" />
+                          )}
+                          <span className="project-task__person-name">
+                            {assignment.person
+                              ? assignment.person.name
+                              : "Assigned person is no longer in People."}
+                          </span>
+                          {assignment.role && (
+                            <span className="role-chip">{assignment.role.title}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
 
                   <div className="project-task__assign">
                     <div className="field">
@@ -673,14 +694,6 @@ export function ProjectTasksPanel({
                         ))}
                       </select>
                     </div>
-                    {assignee && (
-                      <p className="project-task__assignee">
-                        <Avatar name={assignee.name} size="sm" />
-                        <span>
-                          {assignee.name} · {assignee.role}
-                        </span>
-                      </p>
-                    )}
                   </div>
                 </li>
               );

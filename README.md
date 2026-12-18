@@ -65,6 +65,11 @@ the `completedAt` timestamp is set on open → done and cleared on done → open
 tabs (**All / Open / Done**) show counts and combine with the search box. Tasks created
 before status existed are treated as `open`.
 
+Each inbox task card has **Delegate** and **Remove** actions (no inline edit form). Delegate
+opens a dialog where you choose a project and one or more people; each selected person is
+bound to the role they hold on that project (or left without a role), then the task moves
+onto the project and leaves the inbox.
+
 ## Feature 4 — Settings (Reorder / Hide Features)
 
 `/settings` lists every feature (`home` → displayed as **Home**, `shortcuts`, `people`,
@@ -126,18 +131,23 @@ date.
   project list sorts active first, then soonest due date, then name, and shows role count,
   distinct people count, done/total tasks, and a progress bar.
 - **Roles** — titled seats on the project with optional notes and an optional assigned
-  person. Titles are unique per project (case-insensitive). Removing a role clears
-  `roleId` on its tasks but keeps each task's `assigneeId`.
+  person. Titles are unique per project (case-insensitive). Removing a role clears any
+  matching `roleId` on task assignments while keeping each task's assigned people.
 - **Project tasks** — title, tags, time needed, energy needed, due date, status
-  (`open`/`done`), optional role, and optional assignee. The panel filters by status, lets
-  each task's role/assignee be changed inline, sets/clears `completedAt` on done/open, and
-  confirms removals. Inbox tasks can also be edited in place and moved onto a project from
-  the task card's Edit form: `POST /api/projects/:id/tasks` accepts `fromTaskId`, keeps the
-  task's id and `createdAt`, and removes it from Inbox in the same move.
+  (`open`/`done`), and one or more person/role assignments. The primary assignment lives in
+  `roleId`/`assigneeId`; additional people are stored in `extraAssignments`. The panel
+  filters by status, shows every assignee with their role chip, lets the primary
+  role/assignee be changed inline, sets/clears `completedAt` on done/open, and confirms
+  removals. Inbox tasks are moved onto a project with the **Delegate** dialog:
+  `POST /api/projects/:id/tasks` accepts `fromTaskId`, keeps the task's id and `createdAt`,
+  removes it from Inbox in the same move, and accepts either legacy `roleId`/`assigneeId`
+  (+ optional `extraAssignments`) or an `assignees` list that normalizes the first entry to
+  primary and the rest to `extraAssignments`. Role task counts include every assignment.
 - **Roles and people** — each role card shows its assigned person once; reassignment is
   handled from the role's Edit form.
 - **Project calendar** — reuses the shared calendar grid/agenda domain helpers and shows
-  the project's tasks on their due dates with day selection and month navigation.
+  the project's tasks on their due dates with day selection and month navigation; the
+  day agenda lists all role titles and assignees on each task.
 - Roles and tasks are stored embedded in the project document and mutated through nested
   API routes, each returning the updated project. Projects is registered as a feature in
   Settings (default order: Home, Shortcuts, People, Tasks, Projects, Sticky notes,
@@ -160,8 +170,8 @@ Open http://localhost:3000.
   scored, every change saves automatically after a short pause (no Save button); the
   evaluation can still be cleared.
 - `/tasks` — task inbox: capture a task with title, tags, time needed, energy needed, and
-  due date; edit a task in place, move it onto a project (with role and assignee) from the
-  same Edit form, mark tasks done/open, filter by status, search, and remove tasks.
+  due date; delegate it to a project with one or more people, mark tasks done/open, filter
+  by status, search, and remove tasks.
 - `/notes` — sticky notes board: add, search, edit inline, and remove notes with the same
   tag rules as tasks; notes are sorted newest first.
 - `/projects` — projects list: start a project and search your projects.

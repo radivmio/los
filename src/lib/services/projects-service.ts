@@ -12,9 +12,11 @@ import {
   parseProjectDraft,
   parseProjectRoleDraft,
   parseProjectTaskDraft,
+  projectTaskAssignments,
   type Project,
   type ProjectRole,
   type ProjectTask,
+  type ProjectTaskAssignment,
   type ProjectTaskDraft,
 } from "../domain/project";
 
@@ -120,10 +122,45 @@ function roleTitleTaken(project: Project, title: string, exceptRoleId?: string):
   );
 }
 
-function taskAssigneeFields(
-  draft: ProjectTaskDraft,
-): Pick<ProjectTask, "roleId" | "assigneeId"> {
-  return { roleId: draft.roleId, assigneeId: draft.assigneeId };
+function draftAssignments(draft: ProjectTaskDraft): ProjectTaskAssignment[] {
+  return projectTaskAssignments({
+    roleId: draft.roleId,
+    assigneeId: draft.assigneeId,
+    extraAssignments: draft.extraAssignments,
+  });
+}
+
+function applyDraftAssignments(task: ProjectTask, draft: ProjectTaskDraft): ProjectTask {
+  const next: ProjectTask = { ...task, roleId: draft.roleId, assigneeId: draft.assigneeId };
+  if (draft.extraAssignments !== undefined) {
+    const [primary, ...extras] = draftAssignments(draft);
+    next.roleId = primary?.roleId ?? null;
+    next.assigneeId = primary?.personId ?? null;
+    if (extras.length > 0) {
+      next.extraAssignments = extras;
+    } else {
+      delete next.extraAssignments;
+    }
+  }
+  return next;
+}
+
+function withoutRole(task: ProjectTask, roleId: string): ProjectTask {
+  const assignments = projectTaskAssignments(task)
+    .map((entry) => (entry.roleId === roleId ? { ...entry, roleId: null } : entry))
+    .filter((entry) => entry.personId !== null || entry.roleId !== null);
+  const [primary, ...extras] = assignments;
+  const next: ProjectTask = {
+    ...task,
+    roleId: primary?.roleId ?? null,
+    assigneeId: primary?.personId ?? null,
+  };
+  if (extras.length > 0) {
+    next.extraAssignments = extras;
+  } else {
+    delete next.extraAssignments;
+  }
+  return next;
 }
 
 async function validateTaskAssignments(
@@ -132,10 +169,22 @@ async function validateTaskAssignments(
   peopleRepository: PeopleRepository,
 ): Promise<void> {
   const errors: Record<string, string> = {};
-  if (draft.roleId !== null && !project.roles.some((role) => role.id === draft.roleId)) {
+  const roleExists = (roleId: string) => project.roles.some((role) => role.id === roleId);
+  if (draft.roleId !== null && !roleExists(draft.roleId)) {
     errors.roleId = "Choose a role from this project.";
   }
   await assertPersonExists(draft.assigneeId, peopleRepository, "assigneeId", errors);
+  for (const entry of draft.extraAssignments ?? []) {
+    if (entry.roleId !== null && !roleExists(entry.roleId)) {
+      errors.assignees ??= "Choose roles from this project.";
+    }
+    if (entry.personId !== null) {
+      const person = await peopleRepository.get(entry.personId);
+      if (!person) {
+        errors.assignees ??= "Choose people from People.";
+      }
+    }
+  }
   if (Object.keys(errors).length > 0) {
     throw new ValidationError(errors);
   }
@@ -227,7 +276,10 @@ export async function removeProjectRole(
     ...current,
     roles: current.roles.filter((role) => role.id !== roleId),
     tasks: current.tasks.map((task) =>
-      task.roleId === roleId ? { ...task, roleId: null } : task,
+      task.roleId === roleId ||
+      task.extraAssignments?.some((entry) => entry.roleId === roleId)
+        ? withoutRole(task, roleId)
+        : task,
     ),
     updatedAt: now.toISOString(),
   }));
@@ -287,6 +339,7 @@ export async function addProjectTask(
         ? sourceTask.completedAt
         : timestamp;
   }
+  const [primaryAssignment, ...extraAssignments] = draftAssignments(draft);
   const task: ProjectTask = {
     id: sourceTask?.id ?? randomUUID(),
     title: draft.title,
@@ -296,7 +349,9 @@ export async function addProjectTask(
     dueDate: draft.dueDate,
     status: draft.status,
     completedAt,
-    ...taskAssigneeFields(draft),
+    roleId: primaryAssignment?.roleId ?? null,
+    assigneeId: primaryAssignment?.personId ?? null,
+    ...(extraAssignments.length > 0 ? { extraAssignments } : {}),
     createdAt: sourceTask?.createdAt ?? timestamp,
     updatedAt: timestamp,
   };
@@ -341,7 +396,7 @@ export async function updateProjectTask(
         completedAt =
           task.status === "done" && task.completedAt ? task.completedAt : timestamp;
       }
-      return {
+      const base: ProjectTask = {
         ...task,
         title: draft.title,
         tags: [...draft.tags],
@@ -350,9 +405,9 @@ export async function updateProjectTask(
         dueDate: draft.dueDate,
         status: draft.status,
         completedAt,
-        ...taskAssigneeFields(draft),
         updatedAt: timestamp,
       };
+      return applyDraftAssignments(base, draft);
     }),
     updatedAt: timestamp,
   }));

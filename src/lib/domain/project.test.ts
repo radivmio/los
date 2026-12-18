@@ -7,6 +7,7 @@ import {
   parseProjectTaskDraft,
   projectPeopleCount,
   projectProgress,
+  projectTaskAssignments,
   projectTaskEntries,
   type Project,
   type ProjectTask,
@@ -236,6 +237,100 @@ describe("parseProjectTaskDraft", () => {
       /open or done/,
     );
   });
+
+  it("normalizes an assignees list into a primary assignment plus extras", () => {
+    expect(
+      parseProjectTaskDraft({
+        ...valid,
+        assignees: [
+          { personId: "p1", roleId: "r1" },
+          { personId: "p2", roleId: null },
+          { personId: "p1", roleId: "r2" },
+          { personId: null, roleId: null },
+        ],
+      }),
+    ).toMatchObject({
+      roleId: "r1",
+      assigneeId: "p1",
+      extraAssignments: [{ personId: "p2", roleId: null }],
+    });
+
+    expect(
+      parseProjectTaskDraft({
+        ...valid,
+        assignees: [{ personId: "p1", roleId: "r1" }],
+      }),
+    ).toMatchObject({ roleId: "r1", assigneeId: "p1", extraAssignments: [] });
+
+    expect(
+      parseProjectTaskDraft({
+        ...valid,
+        assignees: [],
+      }),
+    ).toMatchObject({ roleId: null, assigneeId: null, extraAssignments: [] });
+  });
+
+  it("accepts legacy assignment fields with extraAssignments and can promote extras", () => {
+    expect(
+      parseProjectTaskDraft({
+        ...valid,
+        roleId: "r1",
+        assigneeId: "p1",
+        extraAssignments: [{ personId: "p2", roleId: "r2" }],
+      }),
+    ).toMatchObject({
+      roleId: "r1",
+      assigneeId: "p1",
+      extraAssignments: [{ personId: "p2", roleId: "r2" }],
+    });
+
+    expect(
+      parseProjectTaskDraft({
+        ...valid,
+        roleId: null,
+        assigneeId: null,
+        extraAssignments: [
+          { personId: "p2", roleId: "r2" },
+          { personId: "p3", roleId: null },
+        ],
+      }),
+    ).toMatchObject({
+      roleId: "r2",
+      assigneeId: "p2",
+      extraAssignments: [{ personId: "p3", roleId: null }],
+    });
+
+    expect(
+      parseProjectTaskDraft({ ...valid, extraAssignments: [] }),
+    ).toMatchObject({ roleId: null, assigneeId: null, extraAssignments: [] });
+  });
+
+  it("rejects malformed assignment lists and entries", () => {
+    expectFieldError(
+      () => parseProjectTaskDraft({ ...valid, assignees: "p1" }),
+      "assignees",
+      /must be a list/,
+    );
+    expectFieldError(
+      () => parseProjectTaskDraft({ ...valid, assignees: ["p1"] }),
+      "assignees",
+      /object/,
+    );
+    expectFieldError(
+      () =>
+        parseProjectTaskDraft({
+          ...valid,
+          assignees: [{ personId: 7, roleId: null }],
+        }),
+      "assignees",
+      /must be text/,
+    );
+    expectFieldError(
+      () => parseProjectTaskDraft({ ...valid, extraAssignments: "nope" }),
+      "extraAssignments",
+      /must be a list/,
+    );
+  });
 });
 
 function makeTask(overrides: Partial<ProjectTask> = {}): ProjectTask {
@@ -307,6 +402,43 @@ describe("project helpers", () => {
     });
     expect(projectPeopleCount(project)).toBe(3);
     expect(projectPeopleCount(makeProject())).toBe(0);
+  });
+
+  it("collects primary and extra assignments and counts extra people", () => {
+    const task = makeTask({
+      id: "t1",
+      roleId: "r1",
+      assigneeId: "p1",
+      extraAssignments: [
+        { personId: "p2", roleId: "r2" },
+        { personId: "p1", roleId: "r3" },
+        { personId: null, roleId: null },
+      ],
+    });
+    expect(projectTaskAssignments(task)).toEqual([
+      { personId: "p1", roleId: "r1" },
+      { personId: "p2", roleId: "r2" },
+    ]);
+    expect(
+      projectTaskAssignments(
+        makeTask({
+          roleId: null,
+          assigneeId: "p2",
+          extraAssignments: [{ personId: "p3", roleId: null }],
+        }),
+      ),
+    ).toEqual([
+      { personId: "p2", roleId: null },
+      { personId: "p3", roleId: null },
+    ]);
+    expect(projectTaskAssignments(makeTask())).toEqual([]);
+    expect(
+      projectPeopleCount(
+        makeProject({
+          tasks: [task],
+        }),
+      ),
+    ).toBe(2);
   });
 
   it("computes rounded completion progress", () => {

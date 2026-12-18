@@ -5,7 +5,13 @@ function cloneProject(project: Project): Project {
   return {
     ...project,
     roles: project.roles.map((role) => ({ ...role })),
-    tasks: project.tasks.map((task) => ({ ...task, tags: [...task.tags] })),
+    tasks: project.tasks.map((task) => ({
+      ...task,
+      tags: [...task.tags],
+      ...(task.extraAssignments
+        ? { extraAssignments: task.extraAssignments.map((entry) => ({ ...entry })) }
+        : {}),
+    })),
   };
 }
 
