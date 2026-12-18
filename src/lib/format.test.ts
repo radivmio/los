@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avatarTone, formatDate, formatDuration, formatScore, getInitials } from "./format";
+import { avatarTone, formatDate, formatDateTime, formatDuration, formatScore, getInitials } from "./format";
 
 describe("getInitials", () => {
   it("uses the first and last word for multi-word names", () => {
@@ -33,6 +33,16 @@ describe("formatDate", () => {
 
   it("returns unparsable input unchanged", () => {
     expect(formatDate("not-a-date")).toBe("not-a-date");
+  });
+});
+
+describe("formatDateTime", () => {
+  it("formats an ISO timestamp with date, 24h time, and UTC", () => {
+    expect(formatDateTime("2026-12-18T23:05:00.000Z")).toBe("18 Dec 2026, 23:05 UTC");
+  });
+
+  it("returns unparsable input unchanged", () => {
+    expect(formatDateTime("not-a-date")).toBe("not-a-date");
   });
 });
 

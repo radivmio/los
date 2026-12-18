@@ -53,4 +53,7 @@ your package manager skipped Electron's postinstall binary download.
   checkout, so the sidebar footer shows `unknown`. Harmless.
 - The shell binds `127.0.0.1` only — the local server is not reachable from
   other machines.
-- Auto-update and code signing are not configured.
+- Update checking lives in the bundled server (`GET /api/updates` compares
+  `package.json` `version` with the latest GitHub release; Settings shows the
+  result and links to the release page). Downloading and installing the new
+  build automatically and code signing are not configured.

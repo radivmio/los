@@ -4,6 +4,10 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(fileURLToPath(new URL("./globals.css", import.meta.url)), "utf8");
 const layout = readFileSync(fileURLToPath(new URL("./layout.tsx", import.meta.url)), "utf8");
+const settingsPage = readFileSync(
+  fileURLToPath(new URL("./settings/page.tsx", import.meta.url)),
+  "utf8",
+);
 
 function cssToken(name: string): string {
   const match = css.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6});`));
@@ -153,6 +157,13 @@ describe("responsive layout", () => {
     expect(layout).toContain("<UtilityBar />");
     expect(css).toContain(".utility-bar {\n  display: flex;\n  justify-content: flex-end;");
     expect(css).toContain(".utility-bar__link--active,\n.utility-bar__link--active:hover {\n  background: var(--marigold);");
+  });
+
+  it("renders the update panel in Settings with its own status styling", () => {
+    expect(settingsPage).toContain("<UpdatePanel />");
+    expect(css).toContain(".update-panel {\n  margin-top: 22px;\n}");
+    expect(css).toContain(".update-panel__notes {\n  margin-top: 10px;");
+    expect(css).toContain(".status-chip--outdated {\n  background: #f7e7b4;");
   });
 });
 

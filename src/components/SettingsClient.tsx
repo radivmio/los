@@ -14,6 +14,7 @@ import { useWorkspaceSettings } from "./WorkspaceSettingsProvider";
 
 interface SettingsClientProps {
   initialSettings: WorkspaceSettings;
+  children?: React.ReactNode;
 }
 
 type PendingAction = { type: "toggle" | "reorder"; id: FeatureId } | null;
@@ -22,7 +23,7 @@ function isHidden(hiddenFeatures: FeatureId[], id: FeatureId): boolean {
   return hiddenFeatures.includes(id);
 }
 
-export function SettingsClient({ initialSettings }: SettingsClientProps) {
+export function SettingsClient({ initialSettings, children }: SettingsClientProps) {
   const router = useRouter();
   const workspaceSettings = useWorkspaceSettings();
   const [settings, setSettings] = useState<WorkspaceSettings>(() => ({
@@ -381,6 +382,7 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
           <p className="settings-meta">Last saved {formatDate(settings.updatedAt)}</p>
         )}
       </section>
+      {children}
     </div>
   );
 }

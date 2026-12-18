@@ -4464,3 +4464,74 @@ canvas {
     display: none;
   }
 }
+
+/* ============================================================
+   Update panel — Settings section that compares with GitHub.
+   ============================================================ */
+.update-panel {
+  margin-top: 22px;
+}
+
+.update-panel__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.update-panel__head h2 {
+  margin: 0;
+}
+
+.update-panel__body {
+  margin: 14px 0 4px;
+}
+
+.update-panel__status {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.update-panel__notes {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.update-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.update-panel .settings-meta {
+  margin-top: 12px;
+}
+
+.status-chip--outdated {
+  background: #f7e7b4;
+  border-color: var(--ink);
+  color: #5b4200;
+}
+
+@media (max-width: 640px) {
+  .update-panel {
+    padding: 20px 18px 16px;
+  }
+
+  .update-panel__actions .btn {
+    flex: 1 1 auto;
+  }
+}

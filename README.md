@@ -440,3 +440,37 @@ npm run test:watch # Vitest in watch mode
 - `src/lib/format.test.ts`, `src/lib/firebase/config.test.ts` — formatting and config.
 - `src/app/design.test.ts` — visual identity, responsive breakpoints, skip link, touch and
   typography safeguards, and confirmation dialog styles.
+
+## Updates and releases
+
+Settings -> Updates compares the running build with the newest GitHub release in
+`radivmio/los` (override with `LIFEOS_UPDATE_REPO=owner/repo`; set `GITHUB_TOKEN`
+to raise GitHub's 60 req/h rate limit or read a private repository).
+
+- `GET /api/updates` calls `https://api.github.com/repos/<repo>/releases/latest`,
+  compares the tag with `package.json` `version` (semver, `v` prefix optional),
+  caches a successful answer for 5 minutes, and never throws on GitHub errors.
+- Responses: `update-available` (release notes + `releaseUrl`), `up-to-date`,
+  `no-release` (404 or tag is not a version), or `error` (message explains
+  offline/timeout/rate limit). Every response carries `currentVersion` and
+  `checkedAt`.
+- The panel is client-rendered in Settings; "Open release on GitHub" opens in the
+  system browser through Electron's external-link policy.
+
+### Cutting a release
+
+1. Bump `version` in `package.json` (e.g. `0.2.0`), commit, and push `main`.
+2. Build and publish from Windows with a GitHub token that has `repo` scope:
+
+   ```powershell
+   $env:GH_TOKEN = "<token>"
+   npm run electron:publish
+   ```
+
+   `electron-builder` creates the GitHub Release tagged `v<version>` (publish
+   config lives under `build.publish` in `package.json`) and uploads the
+   installers. You can also create the release manually on GitHub with tag
+   `v<version>`; drafts and non-version tags are ignored by the checker.
+3. Installed apps show "Update available" on their next check and link to that
+   release. Automatic download/install is not wired up — users grab the installer
+   from the release page.

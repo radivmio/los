@@ -39,6 +39,23 @@ export function formatDate(iso: string): string {
   }).format(date);
 }
 
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  const formatted = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "UTC",
+  }).format(date);
+  return `${formatted} UTC`;
+}
+
 const AVATAR_TONE_COUNT = 6;
 
 export function avatarTone(seed: string): number {

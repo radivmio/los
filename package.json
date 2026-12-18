@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "electron:prepare": "node scripts/build-electron.mjs",
     "electron:start": "npm run electron:prepare && electron .",
-    "electron:package": "npm run electron:prepare && electron-builder"
+    "electron:package": "npm run electron:prepare && electron-builder",
+    "electron:publish": "npm run electron:prepare && electron-builder --publish always"
   },
   "dependencies": {
     "firebase": "^13.5.1",
@@ -64,6 +65,11 @@
     "linux": {
       "target": "AppImage",
       "category": "Utility"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "radivmio",
+      "repo": "los"
     }
   }
 }
