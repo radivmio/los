@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceSettings } from "@/lib/domain/settings";
@@ -30,6 +30,54 @@ function initial(overrides: Partial<WorkspaceSettings> = {}): WorkspaceSettings 
   };
 }
 
+function makeDataTransfer() {
+  const store = new Map<string, string>();
+  return {
+    effectAllowed: "",
+    dropEffect: "",
+    setData: (type: string, value: string) => {
+      store.set(type, value);
+    },
+    getData: (type: string) => store.get(type) ?? "",
+  };
+}
+
+function rowFor(container: HTMLElement, id: string): HTMLElement {
+  const row = container.querySelector<HTMLElement>(`[data-feature-id="${id}"]`);
+  if (!row) throw new Error(`Missing row ${id}`);
+  return row;
+}
+
+const DISPLAY_NAMES: Record<string, string> = {
+  home: "Shortcuts",
+  people: "People",
+  tasks: "Tasks",
+  calendar: "Calendar",
+};
+
+function handleFor(id: string): HTMLElement {
+  return screen.getByRole("button", {
+    name: new RegExp(`^Reorder ${DISPLAY_NAMES[id]}\\.`),
+  });
+}
+
+function dragRow(
+  container: HTMLElement,
+  sourceId: string,
+  targetId: string,
+  dataTransfer = makeDataTransfer(),
+) {
+  const handle = handleFor(sourceId);
+  fireEvent.dragStart(handle, { dataTransfer });
+  fireEvent.dragOver(rowFor(container, targetId), { dataTransfer });
+  fireEvent.drop(rowFor(container, targetId), { dataTransfer });
+  fireEvent.dragEnd(handle, { dataTransfer });
+}
+
+function rowNames(container: HTMLElement): (string | null | undefined)[] {
+  return [...container.querySelectorAll(".settings-row h3")].map((node) => node.textContent);
+}
+
 describe("SettingsClient", () => {
   it("shows every feature as visible by default", () => {
     render(<SettingsClient initialSettings={initial()} />);
@@ -49,8 +97,8 @@ describe("SettingsClient", () => {
     expect(screen.queryByText(/Last saved/)).not.toBeInTheDocument();
   });
 
-  it("renders features in their saved order with numbered positions", () => {
-    render(
+  it("renders features in their saved order with numbered positions and drag handles", () => {
+    const { container } = render(
       <SettingsClient
         initialSettings={initial({
           featureOrder: ["calendar", "tasks", "people", "home"],
@@ -58,16 +106,12 @@ describe("SettingsClient", () => {
       />,
     );
 
-    const items = screen.getAllByRole("listitem");
-    expect(items.map((item) => item.querySelector("h3")?.textContent)).toEqual([
-      "Calendar",
-      "Tasks",
-      "People",
-      "Shortcuts",
-    ]);
-    expect(items.map((item) => item.querySelector(".settings-row__position")?.textContent)).toEqual(
-      ["1", "2", "3", "4"],
-    );
+    expect(rowNames(container)).toEqual(["Calendar", "Tasks", "People", "Shortcuts"]);
+    expect(
+      [...container.querySelectorAll(".settings-row__position")].map((node) => node.textContent),
+    ).toEqual(["1", "2", "3", "4"]);
+    expect(screen.getAllByRole("button", { name: /^Reorder .* Drag/ })).toHaveLength(4);
+    expect(screen.queryByRole("button", { name: /Move .* (up|down)/i })).not.toBeInTheDocument();
   });
 
   it("archives a feature, sends the updated hidden list, and refreshes the shell", async () => {
@@ -138,8 +182,7 @@ describe("SettingsClient", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("moves a feature down and persists the new order", async () => {
-    const user = userEvent.setup();
+  it("drags a feature to a new spot and persists the resulting order", async () => {
     const reordered = ["people", "home", "tasks", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
@@ -151,31 +194,24 @@ describe("SettingsClient", () => {
       }),
     );
 
-    render(<SettingsClient initialSettings={initial()} />);
-    await user.click(screen.getByRole("button", { name: "Move Shortcuts down" }));
+    const { container } = render(<SettingsClient initialSettings={initial()} />);
+    dragRow(container, "home", "people");
 
     expect(
-      await screen.findByText("Shortcuts moved down to position 2."),
+      await screen.findByText("Shortcuts moved to position 2."),
     ).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(init.method).toBe("PUT");
     expect(JSON.parse(String(init.body))).toEqual({
       hiddenFeatures: [],
       featureOrder: reordered,
     });
-
-    const items = screen.getAllByRole("listitem");
-    expect(items.map((item) => item.querySelector("h3")?.textContent)).toEqual([
-      "People",
-      "Shortcuts",
-      "Tasks",
-      "Calendar",
-    ]);
+    expect(rowNames(container)).toEqual(["People", "Shortcuts", "Tasks", "Calendar"]);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("moves a feature up and persists the new order", async () => {
-    const user = userEvent.setup();
+  it("drags a feature up the list", async () => {
     const reordered = ["home", "tasks", "people", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
@@ -187,28 +223,40 @@ describe("SettingsClient", () => {
       }),
     );
 
-    render(<SettingsClient initialSettings={initial()} />);
-    await user.click(screen.getByRole("button", { name: "Move Tasks up" }));
+    const { container } = render(<SettingsClient initialSettings={initial()} />);
+    dragRow(container, "tasks", "people");
 
-    expect(await screen.findByText("Tasks moved up to position 2.")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks moved to position 2.")).toBeInTheDocument();
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({
       hiddenFeatures: [],
       featureOrder: reordered,
     });
+    expect(rowNames(container)).toEqual(["Shortcuts", "Tasks", "People", "Calendar"]);
   });
 
-  it("disables out-of-bounds move buttons", () => {
-    render(<SettingsClient initialSettings={initial()} />);
+  it("marks a drop target while dragging over it and clears it on drag end", () => {
+    const { container } = render(<SettingsClient initialSettings={initial()} />);
+    const dataTransfer = makeDataTransfer();
+    const handle = handleFor("home");
+    fireEvent.dragStart(handle, { dataTransfer });
+    const peopleRow = rowFor(container, "people");
+    fireEvent.dragOver(peopleRow, { dataTransfer });
 
-    expect(screen.getByRole("button", { name: "Move Shortcuts up" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Move Shortcuts down" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Move Calendar down" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Move Calendar up" })).toBeEnabled();
+    expect(peopleRow.className).toContain("settings-row--drop-target");
+    fireEvent.dragEnd(handle, { dataTransfer });
+    expect(peopleRow.className).not.toContain("settings-row--drop-target");
   });
 
-  it("reorders archived features too", async () => {
-    const user = userEvent.setup();
+  it("ignores a drop on the same row", () => {
+    const { container } = render(<SettingsClient initialSettings={initial()} />);
+    dragRow(container, "people", "people");
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(rowNames(container)).toEqual(["Shortcuts", "People", "Tasks", "Calendar"]);
+  });
+
+  it("reorders archived features by drag", async () => {
     const reordered = ["home", "tasks", "people", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
@@ -220,14 +268,87 @@ describe("SettingsClient", () => {
       }),
     );
 
-    render(<SettingsClient initialSettings={initial({ hiddenFeatures: ["people"] })} />);
-    await user.click(screen.getByRole("button", { name: "Move People down" }));
+    const { container } = render(
+      <SettingsClient initialSettings={initial({ hiddenFeatures: ["people"] })} />,
+    );
+    dragRow(container, "people", "tasks");
 
+    expect(await screen.findByText("People moved to position 3.")).toBeInTheDocument();
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({
       hiddenFeatures: ["people"],
       featureOrder: reordered,
     });
+  });
+
+  it("reorders on touch drag using the pointer fallback", async () => {
+    const reordered = ["people", "home", "tasks", "calendar"];
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        settings: {
+          hiddenFeatures: [],
+          featureOrder: reordered,
+          updatedAt: "2026-12-17T12:00:00.000Z",
+        },
+      }),
+    );
+
+    const original = document.elementFromPoint;
+    const { container } = render(<SettingsClient initialSettings={initial()} />);
+    const peopleRow = rowFor(container, "people");
+    document.elementFromPoint = vi.fn(() => peopleRow);
+    try {
+      const handle = handleFor("home");
+      fireEvent.pointerDown(handle, { pointerType: "touch", pointerId: 7, clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(handle, { pointerType: "touch", pointerId: 7, clientX: 20, clientY: 80 });
+      expect(peopleRow.className).toContain("settings-row--drop-target");
+      fireEvent.pointerUp(handle, { pointerType: "touch", pointerId: 7, clientX: 20, clientY: 80 });
+    } finally {
+      document.elementFromPoint = original;
+    }
+
+    expect(
+      await screen.findByText("Shortcuts moved to position 2."),
+    ).toBeInTheDocument();
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      hiddenFeatures: [],
+      featureOrder: reordered,
+    });
+    expect(rowNames(container)).toEqual(["People", "Shortcuts", "Tasks", "Calendar"]);
+  });
+
+  it("reorders with the keyboard from the drag handle", async () => {
+    const reordered = ["home", "tasks", "people", "calendar"];
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        settings: {
+          hiddenFeatures: [],
+          featureOrder: reordered,
+          updatedAt: "2026-12-17T12:00:00.000Z",
+        },
+      }),
+    );
+
+    const { container } = render(<SettingsClient initialSettings={initial()} />);
+    fireEvent.keyDown(handleFor("tasks"), { key: "ArrowUp" });
+
+    expect(await screen.findByText("Tasks moved to position 2.")).toBeInTheDocument();
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      hiddenFeatures: [],
+      featureOrder: reordered,
+    });
+    expect(rowNames(container)).toEqual(["Shortcuts", "Tasks", "People", "Calendar"]);
+  });
+
+  it("ignores keyboard moves past the ends of the list", () => {
+    render(<SettingsClient initialSettings={initial()} />);
+
+    fireEvent.keyDown(handleFor("home"), { key: "ArrowUp" });
+    fireEvent.keyDown(handleFor("calendar"), { key: "ArrowDown" });
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("keeps the previous state and shows the error when saving fails", async () => {
@@ -264,7 +385,8 @@ describe("SettingsClient", () => {
     expect(screen.getByRole("button", { name: "Archive Tasks" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Archive Tasks" })).toHaveTextContent("Archiving…");
     expect(screen.getByRole("button", { name: "Archive People" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Move People down" })).toBeDisabled();
+    expect(handleFor("people")).toHaveAttribute("aria-disabled", "true");
+    expect(handleFor("people")).toHaveAttribute("tabindex", "-1");
 
     resolveFetch(
       Response.json({

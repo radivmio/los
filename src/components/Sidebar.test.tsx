@@ -75,6 +75,16 @@ describe("Sidebar", () => {
     expect(navLabels()).toEqual(["Tasks", "Calendar", "Shortcuts", "People", "Settings"]);
   });
 
+  it("uses a lightning bolt for the Shortcuts icon instead of a house", () => {
+    render(<Sidebar />);
+
+    const link = screen.getByRole("link", { name: "Shortcuts" });
+    const icon = link.querySelector("svg");
+    expect(icon).not.toBeNull();
+    expect(icon?.innerHTML).toContain("M13 2.5 5 13.5h5.8L10.2 21.5 19 10.5h-5.8L13 2.5z");
+    expect(icon?.innerHTML).not.toContain("M3.5 10.5 12 4l8.5 6.5");
+  });
+
   it("shows only the current commit in the footer", () => {
     render(<Sidebar commit="abc1234" />);
 

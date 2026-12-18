@@ -34,9 +34,7 @@ function NavPendingHint() {
 const NAV_ICONS: Record<FeatureId, React.ReactNode> = {
   home: (
     <>
-      <path d="M3.5 10.5 12 4l8.5 6.5" />
-      <path d="M5.5 9.5V20h13V9.5" />
-      <path d="M10 20v-5h4v5" />
+      <path d="M13 2.5 5 13.5h5.8L10.2 21.5 19 10.5h-5.8L13 2.5z" />
     </>
   ),
   people: (

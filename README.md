@@ -62,10 +62,12 @@ before status existed are treated as `open`.
 
 `/settings` lists every feature (`home` → displayed as **Shortcuts**, `people`, `tasks`,
 and `calendar`) with a **Visible / Archived** status, **Archive** / **Restore** buttons,
-and **Up** / **Down** controls to set the sidebar order.
+and drag handles to set the sidebar order.
 
-- Reordering saves a `featureOrder` list; the sidebar renders features in that order and
-  Settings always stays last. Archived features keep their slot in the order.
+- Drag a feature by its dotted handle and drop it on another row to reorder; touch drags
+  use a pointer fallback and keyboard users can move the focused handle with Arrow Up /
+  Arrow Down. The saved `featureOrder` drives the sidebar, and Settings always stays last.
+  Archived features keep their slot in the order.
 - Archiving a feature removes its sidebar link and adds an "archived" banner on its pages
   with a link back to Settings.
 - Archiving never deletes data: archived routes stay reachable by URL, and restoring the

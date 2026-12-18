@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { ApiError, updateSettingsRequest } from "@/lib/client/settings-api";
 import {
   FEATURES,
@@ -15,7 +15,7 @@ interface SettingsClientProps {
   initialSettings: WorkspaceSettings;
 }
 
-type PendingAction = { type: "toggle" | "move"; id: FeatureId } | null;
+type PendingAction = { type: "toggle" | "reorder"; id: FeatureId } | null;
 
 function isHidden(hiddenFeatures: FeatureId[], id: FeatureId): boolean {
   return hiddenFeatures.includes(id);
@@ -31,6 +31,9 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
   const [pending, setPending] = useState<PendingAction>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<FeatureId | null>(null);
+  const [overId, setOverId] = useState<FeatureId | null>(null);
+  const touchDrag = useRef<{ id: FeatureId; pointerId: number } | null>(null);
 
   const busy = pending !== null;
   const orderedFeatures = settings.featureOrder
@@ -92,7 +95,35 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
     );
   }
 
-  async function moveFeature(featureId: FeatureId, direction: -1 | 1) {
+  function clearDrag() {
+    touchDrag.current = null;
+    setDraggingId(null);
+    setOverId(null);
+  }
+
+  function reorderFeature(sourceId: FeatureId, targetId: FeatureId) {
+    if (busy || sourceId === targetId) {
+      return;
+    }
+    const sourceIndex = settings.featureOrder.indexOf(sourceId);
+    const targetIndex = settings.featureOrder.indexOf(targetId);
+    const feature = FEATURES.find((entry) => entry.id === sourceId);
+    if (!feature || sourceIndex === -1 || targetIndex === -1) {
+      return;
+    }
+    const nextFeatureOrder = [...settings.featureOrder];
+    nextFeatureOrder.splice(sourceIndex, 1);
+    nextFeatureOrder.splice(targetIndex, 0, sourceId);
+
+    void persist(
+      settings.hiddenFeatures,
+      nextFeatureOrder,
+      { type: "reorder", id: sourceId },
+      `${feature.name} moved to position ${targetIndex + 1}.`,
+    );
+  }
+
+  function moveFeatureByStep(featureId: FeatureId, direction: -1 | 1) {
     if (busy) {
       return;
     }
@@ -106,19 +137,102 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
       return;
     }
     const nextFeatureOrder = [...settings.featureOrder];
-    [nextFeatureOrder[currentIndex], nextFeatureOrder[targetIndex]] = [
-      nextFeatureOrder[targetIndex],
-      nextFeatureOrder[currentIndex],
-    ];
+    nextFeatureOrder.splice(currentIndex, 1);
+    nextFeatureOrder.splice(targetIndex, 0, featureId);
 
-    await persist(
+    void persist(
       settings.hiddenFeatures,
       nextFeatureOrder,
-      { type: "move", id: featureId },
-      `${feature.name} moved ${direction === -1 ? "up" : "down"} to position ${
-        targetIndex + 1
-      }.`,
+      { type: "reorder", id: featureId },
+      `${feature.name} moved to position ${targetIndex + 1}.`,
     );
+  }
+
+  function handleDragStart(event: DragEvent<HTMLSpanElement>, featureId: FeatureId) {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
+    setDraggingId(featureId);
+    setOverId(null);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", featureId);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLLIElement>, featureId: FeatureId) {
+    if (busy || draggingId === null) {
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (overId !== featureId) {
+      setOverId(featureId);
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLLIElement>, targetId: FeatureId) {
+    event.preventDefault();
+    const sourceId =
+      draggingId ?? (event.dataTransfer.getData("text/plain") as FeatureId) ?? null;
+    clearDrag();
+    if (sourceId && sourceId !== targetId) {
+      reorderFeature(sourceId, targetId);
+    }
+  }
+
+  function handlePointerDown(event: PointerEvent<HTMLSpanElement>, featureId: FeatureId) {
+    if (busy || event.pointerType === "mouse") {
+      return;
+    }
+    touchDrag.current = { id: featureId, pointerId: event.pointerId };
+    setDraggingId(featureId);
+    setOverId(null);
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Synthetic events and jsdom have no active pointer to capture.
+    }
+  }
+
+  function handlePointerMove(event: PointerEvent<HTMLSpanElement>) {
+    const active = touchDrag.current;
+    if (!active || active.pointerId !== event.pointerId) {
+      return;
+    }
+    const target = document
+      .elementFromPoint?.(event.clientX, event.clientY)
+      ?.closest<HTMLElement>("[data-feature-id]");
+    const targetId = target?.dataset.featureId as FeatureId | undefined;
+    if (targetId && targetId !== active.id && overId !== targetId) {
+      setOverId(targetId);
+    }
+  }
+
+  function handlePointerUp(event: PointerEvent<HTMLSpanElement>) {
+    const active = touchDrag.current;
+    if (!active || active.pointerId !== event.pointerId) {
+      return;
+    }
+    const target = document
+      .elementFromPoint?.(event.clientX, event.clientY)
+      ?.closest<HTMLElement>("[data-feature-id]");
+    const targetId = target?.dataset.featureId as FeatureId | undefined;
+    clearDrag();
+    if (targetId && targetId !== active.id) {
+      reorderFeature(active.id, targetId);
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLSpanElement>, featureId: FeatureId) {
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      moveFeatureByStep(featureId, -1);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      moveFeatureByStep(featureId, 1);
+    } else if (event.key === "Escape") {
+      clearDrag();
+    }
   }
 
   return (
@@ -128,9 +242,9 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
           <p className="eyebrow">Settings</p>
           <h1>Workspace</h1>
           <p className="page-subtitle">
-            Reorder features to match how you work, or archive the ones you do not need right
-            now. Archived features disappear from the sidebar, but their pages and data stay
-            intact so you can restore them later.
+            Drag features into the order you want them on the sidebar, or archive the ones
+            you do not need right now. Archived features disappear from the sidebar, but
+            their pages and data stay intact so you can restore them later.
           </p>
         </div>
       </header>
@@ -139,8 +253,9 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
         <p className="eyebrow">Features</p>
         <h2 id="settings-features-heading">Sidebar order</h2>
         <p className="card-subtitle">
-          Move features up or down to set their sidebar position. Settings stays available and
-          always sits last. Archiving never deletes data.
+          Grab the dotted handle and drag a feature to its new spot. Keyboard users can
+          focus the handle and press the arrow keys. Settings stays available and always
+          sits last. Archiving never deletes data.
         </p>
 
         {formError && (
@@ -153,52 +268,71 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
           {orderedFeatures.map((feature, index) => {
             const archived = isHidden(settings.hiddenFeatures, feature.id);
             const toggling = pending?.type === "toggle" && pending.id === feature.id;
-            const atTop = index === 0;
-            const atBottom = index === orderedFeatures.length - 1;
+            const dragging = draggingId === feature.id;
+            const dropTarget = overId === feature.id && draggingId !== feature.id;
             return (
-              <li key={feature.id} className="settings-row">
-                <div className="settings-row__text">
-                  <div className="settings-row__title">
-                    <span className="settings-row__position" aria-hidden="true">
-                      {index + 1}
-                    </span>
-                    <h3>{feature.name}</h3>
-                    <span
-                      className={`status-chip ${
-                        archived ? "status-chip--archived" : "status-chip--visible"
-                      }`}
+              <li
+                key={feature.id}
+                className={`settings-row${dragging ? " settings-row--dragging" : ""}${
+                  dropTarget ? " settings-row--drop-target" : ""
+                }`}
+                data-feature-id={feature.id}
+                onDragOver={(event) => handleDragOver(event, feature.id)}
+                onDrop={(event) => handleDrop(event, feature.id)}
+              >
+                <div className="settings-row__main">
+                  <span
+                    role="button"
+                    tabIndex={busy ? -1 : 0}
+                    className="settings-row__handle"
+                    draggable={!busy}
+                    onDragStart={(event) => handleDragStart(event, feature.id)}
+                    onDragEnd={clearDrag}
+                    onPointerDown={(event) => handlePointerDown(event, feature.id)}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
+                    onPointerCancel={clearDrag}
+                    onKeyDown={(event) => handleKeyDown(event, feature.id)}
+                    aria-disabled={busy ? true : undefined}
+                    aria-label={`Reorder ${feature.name}. Drag, or press Arrow Up or Arrow Down.`}
+                    title="Drag to reorder"
+                  >
+                    <svg
+                      viewBox="0 0 16 20"
+                      width="16"
+                      height="20"
+                      fill="currentColor"
+                      aria-hidden="true"
                     >
-                      {archived ? "Archived" : "Visible"}
-                    </span>
+                      <circle cx="5" cy="4" r="1.6" />
+                      <circle cx="11" cy="4" r="1.6" />
+                      <circle cx="5" cy="10" r="1.6" />
+                      <circle cx="11" cy="10" r="1.6" />
+                      <circle cx="5" cy="16" r="1.6" />
+                      <circle cx="11" cy="16" r="1.6" />
+                    </svg>
+                  </span>
+                  <div className="settings-row__text">
+                    <div className="settings-row__title">
+                      <span className="settings-row__position" aria-hidden="true">
+                        {index + 1}
+                      </span>
+                      <h3>{feature.name}</h3>
+                      <span
+                        className={`status-chip ${
+                          archived ? "status-chip--archived" : "status-chip--visible"
+                        }`}
+                      >
+                        {archived ? "Archived" : "Visible"}
+                      </span>
+                    </div>
+                    <p className="settings-row__description">{feature.description}</p>
+                    <p className="settings-row__path">
+                      <code>{feature.href}</code>
+                    </p>
                   </div>
-                  <p className="settings-row__description">{feature.description}</p>
-                  <p className="settings-row__path">
-                    <code>{feature.href}</code>
-                  </p>
                 </div>
                 <div className="settings-row__actions">
-                  <div className="settings-row__move" role="group" aria-label={`Reorder ${feature.name}`}>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm settings-move"
-                      onClick={() => moveFeature(feature.id, -1)}
-                      disabled={busy || atTop}
-                      aria-label={`Move ${feature.name} up`}
-                    >
-                      <span aria-hidden="true">↑</span>
-                      <span className="settings-move__label">Up</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm settings-move"
-                      onClick={() => moveFeature(feature.id, 1)}
-                      disabled={busy || atBottom}
-                      aria-label={`Move ${feature.name} down`}
-                    >
-                      <span aria-hidden="true">↓</span>
-                      <span className="settings-move__label">Down</span>
-                    </button>
-                  </div>
                   <button
                     type="button"
                     className={`btn ${archived ? "btn-primary" : "btn-ghost"}`}
