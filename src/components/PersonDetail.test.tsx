@@ -164,9 +164,10 @@ describe("PersonDetail", () => {
     await user.type(screen.getByLabelText(/Best skill/), "Pitching");
     await user.type(screen.getByLabelText(/^Notes/), "Stays calm under pressure.");
 
-    expect(
-      await screen.findByText("Evaluation saved.", {}, AUTOSAVE_TIMEOUT),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("Current assessment")).toBeInTheDocument();
+    }, AUTOSAVE_TIMEOUT);
+    expect(screen.getByText("Evaluation saved.")).toBeInTheDocument();
     const calls = fetchMock.mock.calls;
     const [url, init] = calls[calls.length - 1] as [string, RequestInit];
     expect(url).toBe("/api/people/p1/evaluation");

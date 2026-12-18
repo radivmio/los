@@ -3,6 +3,8 @@ import { ValidationError } from "./errors";
 export const FEATURE_IDS = ["home", "people", "tasks", "calendar"] as const;
 export type FeatureId = (typeof FEATURE_IDS)[number];
 
+export const DEFAULT_FEATURE_ORDER: readonly FeatureId[] = FEATURE_IDS;
+
 export interface FeatureDefinition {
   id: FeatureId;
   name: string;
@@ -15,7 +17,7 @@ export interface FeatureDefinition {
 export const FEATURES: readonly FeatureDefinition[] = [
   {
     id: "home",
-    name: "Home",
+    name: "Shortcuts",
     description: "Curated list of your most visited sites.",
     href: "/",
     exactPaths: ["/"],
@@ -49,15 +51,18 @@ export const FEATURES: readonly FeatureDefinition[] = [
 
 export interface WorkspaceSettings {
   hiddenFeatures: FeatureId[];
+  featureOrder: FeatureId[];
   updatedAt: string | null;
 }
 
 export interface WorkspaceSettingsDraft {
   hiddenFeatures: FeatureId[];
+  featureOrder: FeatureId[];
 }
 
 export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   hiddenFeatures: [],
+  featureOrder: [...DEFAULT_FEATURE_ORDER],
   updatedAt: null,
 };
 
@@ -67,6 +72,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function isFeatureId(value: unknown): value is FeatureId {
   return typeof value === "string" && (FEATURE_IDS as readonly string[]).includes(value);
+}
+
+/**
+ * Normalizes a feature order: removes duplicates, keeps known ids, and appends
+ * any missing features in their default order. Legacy settings documents that
+ * predate ordering therefore read back as the original nav order.
+ */
+export function orderFeatures(input: readonly FeatureId[]): FeatureId[] {
+  const ordered: FeatureId[] = [];
+  for (const id of input) {
+    if (!ordered.includes(id)) {
+      ordered.push(id);
+    }
+  }
+  for (const id of FEATURE_IDS) {
+    if (!ordered.includes(id)) {
+      ordered.push(id);
+    }
+  }
+  return ordered;
 }
 
 export function parseWorkspaceSettingsDraft(input: unknown): WorkspaceSettingsDraft {
@@ -90,10 +115,33 @@ export function parseWorkspaceSettingsDraft(input: unknown): WorkspaceSettingsDr
     }
   }
 
+  const rawOrder = source.featureOrder;
+  const featureOrder: FeatureId[] = [];
+  if (rawOrder !== undefined) {
+    if (!Array.isArray(rawOrder)) {
+      errors.featureOrder = "Feature order must be a list of feature ids.";
+    } else {
+      for (const entry of rawOrder) {
+        if (!isFeatureId(entry)) {
+          errors.featureOrder = `Unknown feature "${String(entry)}".`;
+          continue;
+        }
+        if (featureOrder.includes(entry)) {
+          errors.featureOrder = `Feature order cannot repeat "${entry}".`;
+          continue;
+        }
+        featureOrder.push(entry);
+      }
+    }
+  }
+
   if (Object.keys(errors).length > 0) {
     throw new ValidationError(errors);
   }
-  return { hiddenFeatures };
+  return {
+    hiddenFeatures,
+    featureOrder: rawOrder === undefined ? [...DEFAULT_FEATURE_ORDER] : orderFeatures(featureOrder),
+  };
 }
 
 export function featureForPath(pathname: string): FeatureDefinition | null {

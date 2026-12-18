@@ -31,22 +31,26 @@ beforeEach(() => {
   navigation.pending = false;
 });
 
+function navLabels(): (string | undefined)[] {
+  const nav = screen.getByRole("navigation", { name: "Primary" });
+  return within(nav)
+    .getAllByRole("link")
+    .map((link) => link.textContent?.trim());
+}
+
 describe("Sidebar", () => {
-  it("shows Home, People, Tasks, Calendar, and Settings links by default", () => {
+  it("shows Shortcuts, People, Tasks, Calendar, and Settings links by default", () => {
     render(<Sidebar commit="8d8b8ba" />);
 
     const nav = screen.getByRole("navigation", { name: "Primary" });
-    const labels = within(nav)
-      .getAllByRole("link")
-      .map((link) => link.textContent?.trim());
-    expect(labels).toEqual(["Home", "People", "Tasks", "Calendar", "Settings"]);
-    expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    expect(navLabels()).toEqual(["Shortcuts", "People", "Tasks", "Calendar", "Settings"]);
+    expect(within(nav).getByRole("link", { name: "Shortcuts" })).toHaveAttribute("href", "/");
     expect(within(nav).getByRole("link", { name: "People" })).toHaveAttribute("href", "/people");
     expect(within(nav).getByRole("link", { name: "Calendar" })).toHaveAttribute(
       "href",
       "/calendar",
     );
-    expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "Shortcuts" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -57,6 +61,18 @@ describe("Sidebar", () => {
       "href",
       "/settings",
     );
+  });
+
+  it("renders features in the saved order and keeps Settings last", () => {
+    render(<Sidebar featureOrder={["calendar", "tasks", "people", "home"]} />);
+
+    expect(navLabels()).toEqual(["Calendar", "Tasks", "People", "Shortcuts", "Settings"]);
+  });
+
+  it("appends features missing from a partial saved order", () => {
+    render(<Sidebar featureOrder={["tasks", "calendar"]} />);
+
+    expect(navLabels()).toEqual(["Tasks", "Calendar", "Shortcuts", "People", "Settings"]);
   });
 
   it("shows only the current commit in the footer", () => {
@@ -84,27 +100,29 @@ describe("Sidebar", () => {
   it("filters archived features but always keeps Settings", () => {
     render(<Sidebar hiddenFeatures={["home", "people", "tasks", "calendar"]} />);
 
-    const nav = screen.getByRole("navigation", { name: "Primary" });
-    const labels = within(nav)
-      .getAllByRole("link")
-      .map((link) => link.textContent?.trim());
-    expect(labels).toEqual(["Settings"]);
+    expect(navLabels()).toEqual(["Settings"]);
   });
 
   it("filters only the archived feature", () => {
     render(<Sidebar hiddenFeatures={["tasks"]} />);
 
-    expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Shortcuts" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Tasks" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Calendar" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
   });
 
+  it("keeps archived features in the saved order when restored", () => {
+    render(<Sidebar hiddenFeatures={["tasks"]} featureOrder={["calendar", "tasks", "home", "people"]} />);
+
+    expect(navLabels()).toEqual(["Calendar", "Shortcuts", "People", "Settings"]);
+  });
+
   it("hides the Calendar link when Calendar is archived", () => {
     render(<Sidebar hiddenFeatures={["calendar"]} />);
 
-    expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Shortcuts" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "People" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tasks" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Calendar" })).not.toBeInTheDocument();
@@ -140,7 +158,7 @@ describe("Sidebar", () => {
       "aria-current",
       "page",
     );
-    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Shortcuts" })).not.toHaveAttribute("aria-current");
   });
 });
 

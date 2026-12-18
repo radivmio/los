@@ -2306,6 +2306,49 @@ ul {
   font-family: var(--font-mono);
 }
 
+.settings-row__position {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.settings-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+}
+
+.settings-row__move {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.settings-move {
+  gap: 6px;
+  min-width: 0;
+}
+
+.settings-move__label {
+  font-size: 12.5px;
+}
+
+.settings-move[disabled] {
+  opacity: 0.4;
+}
+
 .status-chip {
   display: inline-flex;
   align-items: center;
@@ -3309,7 +3352,7 @@ canvas {
 
   .nav__item {
     min-height: 44px;
-    padding: 8px 10px;
+    padding: 8px 8px;
   }
 
   .app-main {
@@ -3435,6 +3478,23 @@ canvas {
 
   .settings-row {
     padding: 14px;
+  }
+
+  .settings-row__actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .settings-row__move {
+    flex: 1 1 auto;
+  }
+
+  .settings-row__move .btn {
+    flex: 1 1 auto;
+  }
+
+  .settings-row__actions > .btn {
+    flex: 1 1 auto;
   }
 
   .archive-banner {

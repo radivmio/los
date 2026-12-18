@@ -1,6 +1,8 @@
 import { doc, getDoc, setDoc, type Firestore } from "firebase/firestore";
 import {
+  FEATURE_IDS,
   isFeatureId,
+  orderFeatures,
   type FeatureId,
   type WorkspaceSettings,
 } from "../domain/settings";
@@ -27,15 +29,19 @@ export function parseSettingsDocument(id: string, data: unknown): WorkspaceSetti
   if (typeof id !== "string" || id.trim().length === 0 || !isRecord(data)) {
     throw new StoreError("Unexpected settings document: expected an object.");
   }
-  const { hiddenFeatures, updatedAt } = data;
+  const { hiddenFeatures, featureOrder, updatedAt } = data;
   if (
     !Array.isArray(hiddenFeatures) ||
     !hiddenFeatures.every((entry) => typeof entry === "string") ||
     !hiddenFeatures.every((entry) => isFeatureId(entry)) ||
+    (featureOrder !== undefined &&
+      (!Array.isArray(featureOrder) ||
+        !featureOrder.every((entry) => typeof entry === "string") ||
+        !featureOrder.every((entry) => isFeatureId(entry)))) ||
     (updatedAt !== null && typeof updatedAt !== "string")
   ) {
     throw new StoreError(
-      `Unexpected document shape for ${documentPath()}: hiddenFeatures and updatedAt are invalid.`,
+      `Unexpected document shape for ${documentPath()}: hiddenFeatures, featureOrder, or updatedAt is invalid.`,
     );
   }
 
@@ -46,7 +52,16 @@ export function parseSettingsDocument(id: string, data: unknown): WorkspaceSetti
     }
   }
 
-  return { hiddenFeatures: normalized, updatedAt: updatedAt ?? null };
+  const normalizedOrder =
+    featureOrder === undefined
+      ? [...FEATURE_IDS]
+      : orderFeatures(featureOrder as FeatureId[]);
+
+  return {
+    hiddenFeatures: normalized,
+    featureOrder: normalizedOrder,
+    updatedAt: updatedAt ?? null,
+  };
 }
 
 export function createFirestoreSettingsRepository(db: Firestore): SettingsRepository {
@@ -63,11 +78,13 @@ export function createFirestoreSettingsRepository(db: Firestore): SettingsReposi
     async save(settings) {
       const stored: WorkspaceSettings = {
         hiddenFeatures: [...settings.hiddenFeatures],
+        featureOrder: [...settings.featureOrder],
         updatedAt: settings.updatedAt,
       };
       try {
         await setDoc(settingsRef(), {
           hiddenFeatures: stored.hiddenFeatures,
+          featureOrder: stored.featureOrder,
           updatedAt: stored.updatedAt,
         });
       } catch (error) {

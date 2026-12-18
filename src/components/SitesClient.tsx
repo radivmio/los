@@ -136,7 +136,7 @@ export function SitesClient({ initialSites }: SitesClientProps) {
     <div className="page">
       <header className="page-header">
         <div className="page-header__text">
-          <p className="eyebrow">Home</p>
+          <p className="eyebrow">Shortcuts</p>
           <h1>Shortcuts</h1>
           <p className="page-subtitle">
             Your curated list of most visited sites. One click away, with a quick search

@@ -20,6 +20,8 @@ beforeEach(() => {
   mocks.repository = createInMemorySettingsRepository();
 });
 
+const DEFAULT_ORDER = ["home", "people", "tasks", "calendar"];
+
 function jsonRequest(method: string, body?: unknown): Request {
   return new Request("http://localhost/api/settings", {
     method,
@@ -33,7 +35,7 @@ describe("settings API", () => {
     const response = await getSettingsRoute();
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
-      settings: { hiddenFeatures: [], updatedAt: null },
+      settings: { hiddenFeatures: [], featureOrder: DEFAULT_ORDER, updatedAt: null },
     });
   });
 
@@ -44,7 +46,22 @@ describe("settings API", () => {
     expect(put.status).toBe(200);
     const body = await put.json();
     expect(body.settings.hiddenFeatures).toEqual(["tasks"]);
+    expect(body.settings.featureOrder).toEqual(DEFAULT_ORDER);
     expect(typeof body.settings.updatedAt).toBe("string");
+
+    const get = await getSettingsRoute();
+    await expect(get.json()).resolves.toEqual({ settings: body.settings });
+  });
+
+  it("saves a reordered feature list", async () => {
+    const order = ["calendar", "tasks", "home", "people"];
+    const put = await putSettingsRoute(
+      jsonRequest("PUT", { hiddenFeatures: ["people"], featureOrder: order }),
+    );
+    expect(put.status).toBe(200);
+    const body = await put.json();
+    expect(body.settings.featureOrder).toEqual(order);
+    expect(body.settings.hiddenFeatures).toEqual(["people"]);
 
     const get = await getSettingsRoute();
     await expect(get.json()).resolves.toEqual({ settings: body.settings });
@@ -67,6 +84,16 @@ describe("settings API", () => {
     const body = await response.json();
     expect(body.error.code).toBe("VALIDATION_ERROR");
     expect(body.error.fields.hiddenFeatures).toMatch(/billing/);
+  });
+
+  it("rejects a repeated feature order with a field error", async () => {
+    const response = await putSettingsRoute(
+      jsonRequest("PUT", { hiddenFeatures: [], featureOrder: ["home", "home"] }),
+    );
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+    expect(body.error.fields.featureOrder).toMatch(/repeat/);
   });
 
   it("rejects malformed JSON", async () => {

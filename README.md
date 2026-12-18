@@ -3,7 +3,7 @@
 A personal operating system built with Next.js (App Router), React, and TypeScript, backed
 by Firebase Firestore.
 
-## Feature 1 — Home (Most Visited Sites)
+## Feature 1 — Shortcuts (Most Visited Sites)
 
 `/` is a curated list of the sites you visit most, stored in Firestore:
 
@@ -58,11 +58,14 @@ the `completedAt` timestamp is set on open → done and cleared on done → open
 tabs (**All / Open / Done**) show counts and combine with the search box. Tasks created
 before status existed are treated as `open`.
 
-## Feature 4 — Settings (Hide / Archive Features)
+## Feature 4 — Settings (Reorder / Hide Features)
 
-`/settings` lists every feature (`home`, `people`, `tasks`, and `calendar`) with a
-**Visible / Archived** status and an **Archive** / **Restore** button.
+`/settings` lists every feature (`home` → displayed as **Shortcuts**, `people`, `tasks`,
+and `calendar`) with a **Visible / Archived** status, **Archive** / **Restore** buttons,
+and **Up** / **Down** controls to set the sidebar order.
 
+- Reordering saves a `featureOrder` list; the sidebar renders features in that order and
+  Settings always stays last. Archived features keep their slot in the order.
 - Archiving a feature removes its sidebar link and adds an "archived" banner on its pages
   with a link back to Settings.
 - Archiving never deletes data: archived routes stay reachable by URL, and restoring the
@@ -97,7 +100,7 @@ npm run dev
 
 Open http://localhost:3000.
 
-- `/` — Home: curated list of most visited sites; add, search, open, and remove links.
+- `/` — Shortcuts: curated list of most visited sites; add, search, open, and remove links.
 - `/people` — roster: add a person (name + role), search/filter, see evaluation summaries.
 - `/people/[id]` — edit or remove a person, score the 10 metrics (1–5), record best skill
   and notes, and watch the live preview of the suggested role. Once all 10 metrics are
@@ -107,8 +110,8 @@ Open http://localhost:3000.
   due date; mark tasks done/open, filter by status, search, and remove tasks.
 - `/calendar` — month calendar showing tasks on their due dates, with a selected-day
   agenda.
-- `/settings` — workspace settings: archive or restore the Home, People, Tasks, and
-  Calendar features.
+- `/settings` — workspace settings: reorder features in the sidebar, and archive or
+  restore Shortcuts, People, Tasks, and Calendar.
 
 The sidebar footer shows only the current git commit short hash (resolved server-side in
 the root layout).
@@ -149,7 +152,7 @@ pointers, and 16px form inputs to prevent mobile zoom.
 | `PATCH` | `/api/tasks/:id` | Update a task (including `status`) |
 | `DELETE` | `/api/tasks/:id` | Remove a task |
 | `GET` | `/api/settings` | Fetch workspace settings (defaults to none hidden) |
-| `PUT` | `/api/settings` | Save `{ hiddenFeatures: ("home" \| "people" \| "tasks" \| "calendar")[] }` |
+| `PUT` | `/api/settings` | Save `{ hiddenFeatures: ("home" \| "people" \| "tasks" \| "calendar")[], featureOrder?: ("home" \| "people" \| "tasks" \| "calendar")[] }` |
 
 Validation failures return `400` with `{ error: { code, message, fields } }`; unknown ids
 return `404` with `{ error: { code: "NOT_FOUND", message } }`.
@@ -230,13 +233,16 @@ Document: **`settings/workspace`** — one workspace settings document.
 ```json
 {
   "hiddenFeatures": ["tasks"],
+  "featureOrder": ["home", "people", "tasks", "calendar"],
   "updatedAt": "2026-12-17T10:00:00.000Z"
 }
 ```
 
-`hiddenFeatures` may be empty; there is no document until settings are first saved, and a
-missing document is treated as "nothing hidden". Unknown or malformed values fail loudly
-with `StoreError` → `500`.
+`hiddenFeatures` may be empty. `featureOrder` was added later; documents without it read
+back with the default order `["home", "people", "tasks", "calendar"]`, and a partial order
+has any missing features appended in that default order. There is no document until settings
+are first saved, and a missing document is treated as "nothing hidden, default order".
+Unknown or malformed values fail loudly with `StoreError` → `500`.
 
 ### Rules
 
@@ -278,7 +284,7 @@ until stronger rules (e.g. App Check or Auth) are added.
 ```
 src/
   app/
-    page.tsx                       Home — most visited sites (server component)
+    page.tsx                       Shortcuts - most visited sites (server component)
     people/page.tsx                People roster (server component)
     people/[id]/page.tsx           Person detail + evaluation (server component)
     tasks/page.tsx                 Tasks inbox (server component)

@@ -4,6 +4,7 @@ import type { WorkspaceSettings } from "@/lib/domain/settings";
 function cloneSettings(settings: WorkspaceSettings): WorkspaceSettings {
   return {
     hiddenFeatures: [...settings.hiddenFeatures],
+    featureOrder: [...settings.featureOrder],
     updatedAt: settings.updatedAt,
   };
 }

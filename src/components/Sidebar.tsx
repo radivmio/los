@@ -2,10 +2,17 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import type { FeatureId } from "@/lib/domain/settings";
+import {
+  DEFAULT_FEATURE_ORDER,
+  FEATURES,
+  orderFeatures,
+  type FeatureDefinition,
+  type FeatureId,
+} from "@/lib/domain/settings";
 
 interface SidebarProps {
   hiddenFeatures?: FeatureId[];
+  featureOrder?: FeatureId[];
   commit?: string;
 }
 
@@ -24,17 +31,59 @@ function NavPendingHint() {
   );
 }
 
-export function Sidebar({ hiddenFeatures = [], commit = "unknown" }: SidebarProps) {
+const NAV_ICONS: Record<FeatureId, React.ReactNode> = {
+  home: (
+    <>
+      <path d="M3.5 10.5 12 4l8.5 6.5" />
+      <path d="M5.5 9.5V20h13V9.5" />
+      <path d="M10 20v-5h4v5" />
+    </>
+  ),
+  people: (
+    <>
+      <path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20" />
+      <circle cx="10" cy="8" r="3.2" />
+      <path d="M20 20v-1.4a3.4 3.4 0 0 0-2.6-3.3" />
+      <path d="M15.4 5.2a3.2 3.2 0 0 1 0 5.6" />
+    </>
+  ),
+  tasks: (
+    <>
+      <path d="M4 13h4l1.6 2.2h4.8L16 13h4" />
+      <path d="M5.6 5h12.8L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5z" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+      <path d="M3.5 9.5h17" />
+      <path d="M8 3v4" />
+      <path d="M16 3v4" />
+    </>
+  ),
+};
+
+function isActive(pathname: string, feature: FeatureDefinition): boolean {
+  return (
+    feature.exactPaths.includes(pathname) ||
+    feature.matchPrefixes.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    )
+  );
+}
+
+export function Sidebar({
+  hiddenFeatures = [],
+  featureOrder = [...DEFAULT_FEATURE_ORDER],
+  commit = "unknown",
+}: SidebarProps) {
   const pathname = usePathname();
-  const homeActive = pathname === "/";
-  const peopleActive = pathname === "/people" || pathname.startsWith("/people/");
-  const tasksActive = pathname === "/tasks" || pathname.startsWith("/tasks/");
-  const calendarActive = pathname === "/calendar" || pathname.startsWith("/calendar/");
   const settingsActive = pathname === "/settings" || pathname.startsWith("/settings/");
-  const homeHidden = hiddenFeatures.includes("home");
-  const peopleHidden = hiddenFeatures.includes("people");
-  const tasksHidden = hiddenFeatures.includes("tasks");
-  const calendarHidden = hiddenFeatures.includes("calendar");
+  const orderedIds = orderFeatures(featureOrder);
+  const orderedFeatures = orderedIds
+    .map((id) => FEATURES.find((feature) => feature.id === id))
+    .filter((feature): feature is FeatureDefinition => feature !== undefined)
+    .filter((feature) => !hiddenFeatures.includes(feature.id));
 
   return (
     <aside className="sidebar">
@@ -53,107 +102,33 @@ export function Sidebar({ hiddenFeatures = [], commit = "unknown" }: SidebarProp
 
       <nav className="nav" aria-label="Primary">
         <p className="nav__label">Workspace</p>
-        {!homeHidden && (
-          <Link
-            href="/"
-            prefetch
-            className={`nav__item${homeActive ? " nav__item--active" : ""}`}
-            aria-current={homeActive ? "page" : undefined}
-          >
-            <svg
-              className="nav__icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+        {orderedFeatures.map((feature) => {
+          const active = isActive(pathname, feature);
+          return (
+            <Link
+              key={feature.id}
+              href={feature.href}
+              prefetch
+              className={`nav__item${active ? " nav__item--active" : ""}`}
+              aria-current={active ? "page" : undefined}
             >
-              <path d="M3.5 10.5 12 4l8.5 6.5" />
-              <path d="M5.5 9.5V20h13V9.5" />
-              <path d="M10 20v-5h4v5" />
-            </svg>
-            <span>Home</span>
-            <NavPendingHint />
-          </Link>
-        )}
-        {!peopleHidden && (
-          <Link
-            href="/people"
-            prefetch
-            className={`nav__item${peopleActive ? " nav__item--active" : ""}`}
-            aria-current={peopleActive ? "page" : undefined}
-          >
-            <svg
-              className="nav__icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20" />
-              <circle cx="10" cy="8" r="3.2" />
-              <path d="M20 20v-1.4a3.4 3.4 0 0 0-2.6-3.3" />
-              <path d="M15.4 5.2a3.2 3.2 0 0 1 0 5.6" />
-            </svg>
-            <span>People</span>
-            <NavPendingHint />
-          </Link>
-        )}
-        {!tasksHidden && (
-          <Link
-            href="/tasks"
-            prefetch
-            className={`nav__item${tasksActive ? " nav__item--active" : ""}`}
-            aria-current={tasksActive ? "page" : undefined}
-          >
-            <svg
-              className="nav__icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4 13h4l1.6 2.2h4.8L16 13h4" />
-              <path d="M5.6 5h12.8L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5z" />
-            </svg>
-            <span>Tasks</span>
-            <NavPendingHint />
-          </Link>
-        )}
-        {!calendarHidden && (
-          <Link
-            href="/calendar"
-            prefetch
-            className={`nav__item${calendarActive ? " nav__item--active" : ""}`}
-            aria-current={calendarActive ? "page" : undefined}
-          >
-            <svg
-              className="nav__icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
-              <path d="M3.5 9.5h17" />
-              <path d="M8 3v4" />
-              <path d="M16 3v4" />
-            </svg>
-            <span>Calendar</span>
-            <NavPendingHint />
-          </Link>
-        )}
+              <svg
+                className="nav__icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                {NAV_ICONS[feature.id]}
+              </svg>
+              <span>{feature.name}</span>
+              <NavPendingHint />
+            </Link>
+          );
+        })}
         <Link
           href="/settings"
           prefetch

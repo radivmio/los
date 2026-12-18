@@ -6,14 +6,17 @@ import * as settings from "./settings-service";
 
 let repository: SettingsRepository;
 
+const DEFAULT_ORDER = ["home", "people", "tasks", "calendar"];
+
 beforeEach(() => {
   repository = createInMemorySettingsRepository();
 });
 
 describe("settings service", () => {
-  it("defaults to no hidden features before anything is saved", async () => {
+  it("defaults to no hidden features and the default order before anything is saved", async () => {
     await expect(settings.getWorkspaceSettings(repository)).resolves.toEqual({
       hiddenFeatures: [],
+      featureOrder: DEFAULT_ORDER,
       updatedAt: null,
     });
   });
@@ -27,15 +30,55 @@ describe("settings service", () => {
     );
     expect(saved).toEqual({
       hiddenFeatures: ["tasks"],
+      featureOrder: DEFAULT_ORDER,
       updatedAt: "2026-12-17T10:00:00.000Z",
     });
     await expect(settings.getWorkspaceSettings(repository)).resolves.toEqual(saved);
+  });
+
+  it("saves and reads back a custom feature order", async () => {
+    const now = new Date("2026-12-17T10:30:00.000Z");
+    const saved = await settings.saveWorkspaceSettings(
+      {
+        hiddenFeatures: ["people"],
+        featureOrder: ["calendar", "tasks", "home", "people"],
+      },
+      now,
+      repository,
+    );
+    expect(saved).toEqual({
+      hiddenFeatures: ["people"],
+      featureOrder: ["calendar", "tasks", "home", "people"],
+      updatedAt: "2026-12-17T10:30:00.000Z",
+    });
+    await expect(settings.getWorkspaceSettings(repository)).resolves.toEqual(saved);
+  });
+
+  it("appends features missing from a partial order", async () => {
+    const saved = await settings.saveWorkspaceSettings(
+      { hiddenFeatures: [], featureOrder: ["tasks"] },
+      new Date("2026-12-17T10:45:00.000Z"),
+      repository,
+    );
+    expect(saved.featureOrder).toEqual(["tasks", "home", "people", "calendar"]);
   });
 
   it("rejects invalid settings without writing", async () => {
     const saveSpy = vi.spyOn(repository, "save");
     await expect(
       settings.saveWorkspaceSettings({ hiddenFeatures: ["nope"] }, new Date(), repository),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(saveSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid feature order without writing", async () => {
+    const saveSpy = vi.spyOn(repository, "save");
+    await expect(
+      settings.saveWorkspaceSettings(
+        { hiddenFeatures: [], featureOrder: ["home", "home"] },
+        new Date(),
+        repository,
+      ),
     ).rejects.toBeInstanceOf(ValidationError);
     expect(saveSpy).not.toHaveBeenCalled();
   });

@@ -35,20 +35,27 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   let hiddenFeatures = DEFAULT_WORKSPACE_SETTINGS.hiddenFeatures;
+  let featureOrder = DEFAULT_WORKSPACE_SETTINGS.featureOrder;
   try {
     const settings = await getWorkspaceSettings();
     hiddenFeatures = settings.hiddenFeatures;
+    featureOrder = settings.featureOrder;
   } catch {
     // A settings read failure must not take the whole shell down; fall back
     // to showing every feature and let the Settings page surface the error.
     hiddenFeatures = DEFAULT_WORKSPACE_SETTINGS.hiddenFeatures;
+    featureOrder = DEFAULT_WORKSPACE_SETTINGS.featureOrder;
   }
 
   return (
     <html lang="en" className={`${bricolage.variable} ${instrumentSans.variable}`}>
       <body>
         <div className="app-shell">
-          <Sidebar hiddenFeatures={hiddenFeatures} commit={getCurrentCommit()} />
+          <Sidebar
+            hiddenFeatures={hiddenFeatures}
+            featureOrder={featureOrder}
+            commit={getCurrentCommit()}
+          />
           <main className="app-main">
             <ArchivedFeatureBanner hiddenFeatures={hiddenFeatures} />
             {children}

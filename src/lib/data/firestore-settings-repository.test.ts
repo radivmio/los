@@ -1,6 +1,6 @@
 import type { Firestore } from "firebase/firestore";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceSettings } from "../domain/settings";
+import type { FeatureId, WorkspaceSettings } from "../domain/settings";
 import {
   SETTINGS_COLLECTION,
   WORKSPACE_SETTINGS_ID,
@@ -48,6 +48,8 @@ vi.mock("firebase/firestore", () => ({
 
 let repository: SettingsRepository;
 
+const DEFAULT_ORDER: FeatureId[] = ["home", "people", "tasks", "calendar"];
+
 beforeEach(() => {
   fake.documents.clear();
   fake.failures.write = null;
@@ -55,21 +57,40 @@ beforeEach(() => {
 });
 
 describe("parseSettingsDocument", () => {
-  it("returns normalized settings", () => {
+  it("returns normalized settings with the default order for legacy documents", () => {
     const parsed = parseSettingsDocument("workspace", {
       hiddenFeatures: ["tasks", "tasks", "people"],
       updatedAt: "2026-12-17T10:00:00.000Z",
     });
     expect(parsed).toEqual({
       hiddenFeatures: ["tasks", "people"],
+      featureOrder: DEFAULT_ORDER,
       updatedAt: "2026-12-17T10:00:00.000Z",
     });
+  });
+
+  it("keeps a saved feature order", () => {
+    const parsed = parseSettingsDocument("workspace", {
+      hiddenFeatures: [],
+      featureOrder: ["calendar", "tasks", "home", "people"],
+      updatedAt: null,
+    });
+    expect(parsed.featureOrder).toEqual(["calendar", "tasks", "home", "people"]);
+  });
+
+  it("appends features missing from a partial saved order", () => {
+    const parsed = parseSettingsDocument("workspace", {
+      hiddenFeatures: [],
+      featureOrder: ["tasks"],
+      updatedAt: null,
+    });
+    expect(parsed.featureOrder).toEqual(["tasks", "home", "people", "calendar"]);
   });
 
   it("accepts a null updatedAt", () => {
     expect(
       parseSettingsDocument("workspace", { hiddenFeatures: [], updatedAt: null }),
-    ).toEqual({ hiddenFeatures: [], updatedAt: null });
+    ).toEqual({ hiddenFeatures: [], featureOrder: DEFAULT_ORDER, updatedAt: null });
   });
 
   it.each([
@@ -80,6 +101,9 @@ describe("parseSettingsDocument", () => {
     ["unknown feature id", { hiddenFeatures: ["billing"], updatedAt: null }],
     ["non-string feature id", { hiddenFeatures: [42], updatedAt: null }],
     ["non-string updatedAt", { hiddenFeatures: [], updatedAt: 123 }],
+    ["non-array featureOrder", { hiddenFeatures: [], featureOrder: "home", updatedAt: null }],
+    ["unknown order id", { hiddenFeatures: [], featureOrder: ["billing"], updatedAt: null }],
+    ["non-string order id", { hiddenFeatures: [], featureOrder: [7], updatedAt: null }],
   ])("rejects %s", (_label, data) => {
     expect(() => parseSettingsDocument("workspace", data)).toThrow(StoreError);
   });
@@ -99,6 +123,7 @@ describe("Firestore settings repository", () => {
   it("saves to settings/workspace and reads it back", async () => {
     const settings: WorkspaceSettings = {
       hiddenFeatures: ["tasks"],
+      featureOrder: ["people", "home", "tasks", "calendar"],
       updatedAt: "2026-12-17T10:00:00.000Z",
     };
 
@@ -107,6 +132,7 @@ describe("Firestore settings repository", () => {
     const stored = fake.documents.get(SETTINGS_COLLECTION)?.get(WORKSPACE_SETTINGS_ID);
     expect(stored).toEqual({
       hiddenFeatures: ["tasks"],
+      featureOrder: ["people", "home", "tasks", "calendar"],
       updatedAt: "2026-12-17T10:00:00.000Z",
     });
     await expect(repository.get()).resolves.toEqual(settings);
@@ -123,7 +149,7 @@ describe("Firestore settings repository", () => {
   it("wraps write failures in StoreError", async () => {
     fake.failures.write = new Error("permission-denied");
     await expect(
-      repository.save({ hiddenFeatures: [], updatedAt: null }),
+      repository.save({ hiddenFeatures: [], featureOrder: [...DEFAULT_ORDER], updatedAt: null }),
     ).rejects.toThrow(StoreError);
   });
 });
