@@ -115,8 +115,8 @@ Open http://localhost:3000.
 - `/settings` — workspace settings: reorder features in the sidebar, and archive or
   restore Shortcuts, People, Tasks, and Calendar.
 
-The sidebar footer shows only the current git commit short hash (resolved server-side in
-the root layout).
+The sidebar footer shows the current git branch above the git commit short hash (both
+resolved server-side in the root layout).
 
 Route navigation is tuned for instant feedback: every route has a `loading.tsx` skeleton,
 sidebar links prefetch their destination, visited routes stay cached client-side for a
@@ -300,7 +300,7 @@ src/
   lib/
     firebase/config.ts             Firebase web config (with env overrides)
     firebase/client.ts             App + Firestore singletons
-    git-commit.ts                  Current git commit short hash for the sidebar footer
+    git-commit.ts                  Current git branch and commit hash for the sidebar footer
     domain/                        Pure rubric math, site/task validation, calendar grid, settings, errors
     data/people-repository.ts      PeopleRepository contract + StoreError
     data/firestore-people-repository.ts  Firestore implementation + document parsing

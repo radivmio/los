@@ -3,7 +3,7 @@ import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import { ArchivedFeatureBanner } from "@/components/ArchivedFeatureBanner";
 import { Sidebar } from "@/components/Sidebar";
 import { DEFAULT_WORKSPACE_SETTINGS } from "@/lib/domain/settings";
-import { getCurrentCommit } from "@/lib/git-commit";
+import { getCurrentBranch, getCurrentCommit } from "@/lib/git-commit";
 import { getWorkspaceSettings } from "@/lib/services/settings-service";
 import "./globals.css";
 
@@ -54,6 +54,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <Sidebar
             hiddenFeatures={hiddenFeatures}
             featureOrder={featureOrder}
+            branch={getCurrentBranch()}
             commit={getCurrentCommit()}
           />
           <main className="app-main">

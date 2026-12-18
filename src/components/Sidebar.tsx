@@ -13,6 +13,7 @@ import {
 interface SidebarProps {
   hiddenFeatures?: FeatureId[];
   featureOrder?: FeatureId[];
+  branch?: string;
   commit?: string;
 }
 
@@ -73,6 +74,7 @@ function isActive(pathname: string, feature: FeatureDefinition): boolean {
 export function Sidebar({
   hiddenFeatures = [],
   featureOrder = [...DEFAULT_FEATURE_ORDER],
+  branch = "unknown",
   commit = "unknown",
 }: SidebarProps) {
   const pathname = usePathname();
@@ -152,6 +154,9 @@ export function Sidebar({
       </nav>
 
       <div className="sidebar__footer">
+        <p className="sidebar__branch" title={branch}>
+          {branch}
+        </p>
         <p className="sidebar__version">{commit}</p>
       </div>
     </aside>

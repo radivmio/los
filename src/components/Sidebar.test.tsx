@@ -93,6 +93,25 @@ describe("Sidebar", () => {
     expect(screen.queryByText(/v0\.1/)).not.toBeInTheDocument();
   });
 
+  it("shows the current branch above the commit in the footer", () => {
+    const { container } = render(
+      <Sidebar branch="neptune-based-features" commit="abc1234" />,
+    );
+
+    const footer = container.querySelector(".sidebar__footer");
+    expect(footer).not.toBeNull();
+    const lines = [...(footer?.children ?? [])].map((node) => node.textContent);
+    expect(lines).toEqual(["neptune-based-features", "abc1234"]);
+  });
+
+  it("falls back to unknown branch and commit values", () => {
+    const { container } = render(<Sidebar />);
+
+    const footer = container.querySelector(".sidebar__footer");
+    const lines = [...(footer?.children ?? [])].map((node) => node.textContent);
+    expect(lines).toEqual(["unknown", "unknown"]);
+  });
+
   it("marks links pending while a navigation is in flight", () => {
     navigation.pending = true;
     const { container } = render(<Sidebar />);
