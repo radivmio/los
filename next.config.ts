@@ -12,6 +12,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["firebase-admin"],
+  // Emit a self-contained server bundle for the Electron shell (and any other
+  // Node host). `next start` deployments keep working unchanged.
+  output: "standalone",
   experimental: {
     // Keep visited routes in the client cache so revisiting a page feels
     // instant instead of refetching the server render on every click.

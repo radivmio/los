@@ -9,7 +9,10 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "electron:prepare": "node scripts/build-electron.mjs",
+    "electron:start": "npm run electron:prepare && electron .",
+    "electron:package": "npm run electron:prepare && electron-builder"
   },
   "dependencies": {
     "firebase": "^13.5.1",
@@ -27,10 +30,41 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.2",
     "jsdom": "^31.3.0",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "main": "dist-electron/main.js",
+  "build": {
+    "appId": "com.lifeos.desktop",
+    "productName": "LifeOS",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": ".next/standalone",
+        "to": "app"
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Utility"
+    }
   }
 }
