@@ -150,6 +150,12 @@ describe("CalendarClient", () => {
     expect(items[1]).toHaveTextContent("#money");
     expect(items[1]).toHaveTextContent("15m");
     expect(items[1]).toHaveTextContent("High");
+    for (const item of items) {
+      const openStatus = item.querySelector(".status-chip--open");
+      expect(openStatus).not.toBeNull();
+      expect(openStatus).toHaveTextContent("Open");
+      expect(item).not.toHaveClass("calendar-agenda__item--done");
+    }
     const links = within(agenda).getAllByRole("link", { name: "Open in Tasks" });
     expect(links[0]).toHaveAttribute("href", "/tasks");
 
@@ -253,7 +259,11 @@ describe("CalendarClient", () => {
     const items = within(agenda).getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("Call the bank");
     expect(items[0]).toHaveTextContent("Done");
+    expect(items[0].querySelector(".status-chip--visible")).toHaveTextContent("Done");
+    expect(items[0].querySelector(".status-chip--open")).toBeNull();
     expect(items[1]).not.toHaveTextContent("Done");
+    expect(items[1].querySelector(".status-chip--open")).toHaveTextContent("Open");
+    expect(items[1].querySelector(".status-chip--visible")).toBeNull();
 
     const doneTitle = items[0].querySelector(".calendar-agenda__title");
     expect(doneTitle).not.toBeNull();
@@ -338,6 +348,9 @@ describe("CalendarClient", () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("Call the bank");
     expect(items[0]).toHaveTextContent("Task");
+    const inboxOpenStatus = items[0].querySelector(".status-chip--open");
+    expect(inboxOpenStatus).not.toBeNull();
+    expect(inboxOpenStatus).toHaveTextContent("Open");
     expect(
       within(items[0]).getByRole("link", { name: "Open in Tasks" }),
     ).toHaveAttribute("href", "/tasks");
@@ -435,7 +448,9 @@ describe("CalendarClient", () => {
     const items = within(agenda).getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("Alpha project");
     expect(items[0]).toHaveTextContent("Delegated");
+    expect(items[0].querySelector(".status-chip--open")).toHaveTextContent("Open");
     expect(items[1]).toHaveTextContent("Zebra admin");
     expect(items[1]).toHaveTextContent("Task");
+    expect(items[1].querySelector(".status-chip--open")).toHaveTextContent("Open");
   });
 });

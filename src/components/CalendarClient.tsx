@@ -249,28 +249,21 @@ export function CalendarClient({
                         {entry.title}
                       </h3>
                       <span className="calendar-agenda__chips">
+                        <span
+                          className={`status-chip ${
+                            done ? "status-chip--visible" : "status-chip--open"
+                          }`}
+                        >
+                          {done ? "Done" : "Open"}
+                        </span>
                         {entry.delegated ? (
-                          <>
-                            <span
-                              className={`status-chip ${
-                                done ? "status-chip--visible" : "status-chip--open"
-                              }`}
-                            >
-                              {done ? "Done" : "Open"}
-                            </span>
-                            <span className="role-chip role-chip--delegated">
-                              {entry.projectName
-                                ? `Delegated · ${entry.projectName}`
-                                : "Delegated"}
-                            </span>
-                          </>
+                          <span className="role-chip role-chip--delegated">
+                            {entry.projectName
+                              ? `Delegated · ${entry.projectName}`
+                              : "Delegated"}
+                          </span>
                         ) : (
-                          <>
-                            {done && (
-                              <span className="status-chip status-chip--visible">Done</span>
-                            )}
-                            <span className="role-chip">{entry.sourceLabel}</span>
-                          </>
+                          <span className="role-chip">{entry.sourceLabel}</span>
                         )}
                       </span>
                     </div>

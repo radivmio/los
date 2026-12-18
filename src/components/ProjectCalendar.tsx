@@ -246,9 +246,13 @@ export function ProjectCalendar({
                         {entry.title}
                       </h3>
                       <span className="calendar-agenda__chips">
-                        {done && (
-                          <span className="status-chip status-chip--visible">Done</span>
-                        )}
+                        <span
+                          className={`status-chip ${
+                            done ? "status-chip--visible" : "status-chip--open"
+                          }`}
+                        >
+                          {done ? "Done" : "Open"}
+                        </span>
                         <span className="role-chip">{entry.sourceLabel}</span>
                       </span>
                     </div>

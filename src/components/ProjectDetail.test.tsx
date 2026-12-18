@@ -596,6 +596,11 @@ describe("ProjectDetail", () => {
     const agenda = screen.getByRole("complementary", { name: /Sunday, 20 December 2026/ });
     expect(agenda).toHaveTextContent("Lead, Engineer");
     expect(agenda).toHaveTextContent("Maya Okafor, Noah Silva");
+    expect(agenda).toHaveTextContent("Project task");
+    const doneStatus = agenda.querySelector(".status-chip--visible");
+    expect(doneStatus).not.toBeNull();
+    expect(doneStatus).toHaveTextContent("Done");
+    expect(agenda.querySelector(".status-chip--open")).toBeNull();
   });
 
   it("shows read-only assignment roles, adds a person, and rebinds the role when the person changes", async () => {
@@ -781,6 +786,10 @@ describe("ProjectDetail", () => {
     expect(within(agenda).getByRole("heading", { name: "Ship it" })).toBeInTheDocument();
     expect(agenda).toHaveTextContent("Noah Silva");
     expect(agenda).toHaveTextContent("Project task");
+    const doneStatus = agenda.querySelector(".status-chip--visible");
+    expect(doneStatus).not.toBeNull();
+    expect(doneStatus).toHaveTextContent("Done");
+    expect(agenda.querySelector(".status-chip--open")).toBeNull();
   });
 
   it("edits and deletes the project", async () => {

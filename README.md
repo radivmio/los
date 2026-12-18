@@ -106,10 +106,10 @@ due dates.
 - Each day cell shows up to three entries (tinted by energy level, struck through when
   done) with a "+N more" hint. Delegated project tasks are marked with a dashed accent
   border and a small **Delegated** badge.
-- Clicking a day opens an agenda panel with the full list: title, source badge, Done chip
-  for completed tasks, tags, time needed, energy needed, and a link back to Tasks. Delegated
-  project tasks always show an **Open** or **Done** status chip, a combined
-  **Delegated · project** chip, and an **Open project** link to `/projects/:id` instead.
+- Clicking a day opens an agenda panel with the full list: title, an **Open** or **Done**
+  status chip for every entry, source badge, tags, time needed, energy needed, and a link
+  back to Tasks. Delegated project tasks show a combined **Delegated · project** chip and
+  an **Open project** link to `/projects/:id` instead.
 - Calendar entries are built from a source-agnostic `CalendarEntry` shape
   (`src/lib/domain/calendar.ts`): `taskEntries` maps inbox tasks and
   `projectTaskCalendarEntries` maps delegated project tasks, so the grid, counts, and day
@@ -170,7 +170,7 @@ date.
   on their due dates marked as delegated with a link to their project.
 - **Project calendar** — reuses the shared calendar grid/agenda domain helpers and shows
   the project's tasks on their due dates with day selection and month navigation; the
-  day agenda lists all role titles and assignees on each task.
+  day agenda shows each task's Open/Done status and lists all role titles and assignees.
 - Roles and tasks are stored embedded in the project document and mutated through nested
   API routes, each returning the updated project. Projects is registered as a feature in
   Settings (default order: Home, Shortcuts, People, Tasks, Projects, Sticky notes,
