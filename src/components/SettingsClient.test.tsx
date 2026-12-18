@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
-const DEFAULT_ORDER = ["home", "shortcuts", "people", "tasks", "notes", "calendar"];
+const DEFAULT_ORDER = ["home", "shortcuts", "people", "tasks", "projects", "notes", "calendar"];
 
 function initial(overrides: Partial<WorkspaceSettings> = {}): WorkspaceSettings {
   return {
@@ -53,6 +53,7 @@ const DISPLAY_NAMES: Record<string, string> = {
   shortcuts: "Shortcuts",
   people: "People",
   tasks: "Tasks",
+  projects: "Projects",
   notes: "Sticky notes",
   calendar: "Calendar",
 };
@@ -91,15 +92,18 @@ describe("SettingsClient", () => {
     expect(list).toHaveTextContent("/shortcuts");
     expect(list).toHaveTextContent("People");
     expect(list).toHaveTextContent("Tasks");
+    expect(list).toHaveTextContent("Projects");
+    expect(list).toHaveTextContent("/projects");
     expect(list).toHaveTextContent("Sticky notes");
     expect(list).toHaveTextContent("/notes");
     expect(list).toHaveTextContent("Calendar");
     expect(list).toHaveTextContent("/calendar");
-    expect(screen.getAllByText("Visible")).toHaveLength(6);
+    expect(screen.getAllByText("Visible")).toHaveLength(7);
     expect(screen.getByRole("button", { name: "Archive Home" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive Shortcuts" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive People" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive Tasks" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archive Projects" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive Sticky notes" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive Calendar" })).toBeInTheDocument();
     expect(screen.queryByText(/Last saved/)).not.toBeInTheDocument();
@@ -109,7 +113,7 @@ describe("SettingsClient", () => {
     const { container } = render(
       <SettingsClient
         initialSettings={initial({
-          featureOrder: ["calendar", "tasks", "people", "home", "notes", "shortcuts"],
+          featureOrder: ["calendar", "tasks", "people", "home", "projects", "notes", "shortcuts"],
         })}
       />,
     );
@@ -119,13 +123,14 @@ describe("SettingsClient", () => {
       "Tasks",
       "People",
       "Home",
+      "Projects",
       "Sticky notes",
       "Shortcuts",
     ]);
     expect(
       [...container.querySelectorAll(".settings-row__position")].map((node) => node.textContent),
-    ).toEqual(["1", "2", "3", "4", "5", "6"]);
-    expect(screen.getAllByRole("button", { name: /^Reorder .* Drag/ })).toHaveLength(6);
+    ).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+    expect(screen.getAllByRole("button", { name: /^Reorder .* Drag/ })).toHaveLength(7);
     const handles = screen.getAllByRole("button", { name: /^Reorder .* Drag/ });
     for (const handle of handles) {
       expect(handle.tagName).toBe("BUTTON");
@@ -203,7 +208,7 @@ describe("SettingsClient", () => {
   });
 
   it("drags a feature to a new spot and persists the resulting order", async () => {
-    const reordered = ["shortcuts", "people", "home", "tasks", "notes", "calendar"];
+    const reordered = ["shortcuts", "people", "home", "tasks", "projects", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -232,6 +237,7 @@ describe("SettingsClient", () => {
       "People",
       "Home",
       "Tasks",
+      "Projects",
       "Sticky notes",
       "Calendar",
     ]);
@@ -239,7 +245,7 @@ describe("SettingsClient", () => {
   });
 
   it("drags a feature up the list", async () => {
-    const reordered = ["home", "shortcuts", "tasks", "people", "notes", "calendar"];
+    const reordered = ["home", "shortcuts", "tasks", "people", "projects", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -264,13 +270,14 @@ describe("SettingsClient", () => {
       "Shortcuts",
       "Tasks",
       "People",
+      "Projects",
       "Sticky notes",
       "Calendar",
     ]);
   });
 
   it("keeps the drag alive when a native drag fires pointercancel", async () => {
-    const reordered = ["people", "home", "shortcuts", "tasks", "notes", "calendar"];
+    const reordered = ["people", "home", "shortcuts", "tasks", "projects", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -304,6 +311,7 @@ describe("SettingsClient", () => {
       "Home",
       "Shortcuts",
       "Tasks",
+      "Projects",
       "Sticky notes",
       "Calendar",
     ]);
@@ -332,13 +340,14 @@ describe("SettingsClient", () => {
       "Shortcuts",
       "People",
       "Tasks",
+      "Projects",
       "Sticky notes",
       "Calendar",
     ]);
   });
 
   it("reorders archived features by drag", async () => {
-    const reordered = ["home", "shortcuts", "tasks", "people", "notes", "calendar"];
+    const reordered = ["home", "shortcuts", "tasks", "people", "projects", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -363,7 +372,7 @@ describe("SettingsClient", () => {
   });
 
   it("reorders on touch drag using the pointer fallback", async () => {
-    const reordered = ["shortcuts", "people", "home", "tasks", "notes", "calendar"];
+    const reordered = ["shortcuts", "people", "home", "tasks", "projects", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -401,13 +410,14 @@ describe("SettingsClient", () => {
       "People",
       "Home",
       "Tasks",
+      "Projects",
       "Sticky notes",
       "Calendar",
     ]);
   });
 
   it("reorders with the keyboard from the drag handle", async () => {
-    const reordered = ["home", "shortcuts", "tasks", "people", "notes", "calendar"];
+    const reordered = ["home", "shortcuts", "tasks", "people", "projects", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -432,6 +442,7 @@ describe("SettingsClient", () => {
       "Shortcuts",
       "Tasks",
       "People",
+      "Projects",
       "Sticky notes",
       "Calendar",
     ]);

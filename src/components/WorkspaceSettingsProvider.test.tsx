@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,6 +35,7 @@ const DEFAULT_ORDER: WorkspaceSettings["featureOrder"] = [
   "shortcuts",
   "people",
   "tasks",
+  "projects",
   "notes",
   "calendar",
 ];
@@ -139,6 +140,7 @@ describe("WorkspaceSettingsProvider", () => {
       "shortcuts",
       "tasks",
       "people",
+      "projects",
       "notes",
       "calendar",
     ];
@@ -170,6 +172,7 @@ describe("WorkspaceSettingsProvider", () => {
       "Shortcuts",
       "Tasks",
       "People",
+      "Projects",
       "Sticky notes",
       "Calendar",
     ]);

@@ -4529,3 +4529,517 @@ canvas {
     flex: 1 1 auto;
   }
 }
+
+/* ==========================================================================
+   Projects
+   ========================================================================== */
+
+.projects-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 340px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 268px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-card {
+  display: flex;
+  transition:
+    box-shadow 0.12s ease,
+    transform 0.12s ease;
+}
+
+.project-card:hover,
+.project-card:focus-within {
+  box-shadow: var(--shadow-hard-lg);
+  transform: translate(-2px, -2px);
+}
+
+.project-card__link {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 18px 20px 16px;
+  border-radius: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+
+.project-card__link:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.project-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.project-card__name {
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.project-card__description {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.project-card__dates {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+}
+
+.project-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 2px dashed var(--line);
+}
+
+.project-card__stat dt {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.project-card__stat dd {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.project-card__progress {
+  height: 8px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.project-card__progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.project-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--ink-muted);
+}
+
+.project-card__chevron {
+  display: inline-flex;
+  font-size: 1rem;
+  color: var(--ink-faint);
+  transition: transform 0.12s ease;
+}
+
+.project-card:hover .project-card__chevron {
+  transform: translateX(3px);
+  color: var(--accent-strong);
+}
+
+/* Status chips */
+.project-status {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.project-status--active {
+  background: #d5f3e2;
+  color: #14562e;
+}
+
+.project-status--paused {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.project-status--completed {
+  background: var(--accent-soft);
+  color: #33209c;
+}
+
+/* Detail header */
+.project-header {
+  align-items: flex-start;
+}
+
+.project-header__title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.project-header__description {
+  max-width: 68ch;
+  margin-top: 10px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ink-muted);
+  white-space: pre-line;
+}
+
+.project-edit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 22px 22px 18px;
+}
+
+.project-edit__wide {
+  grid-column: 1 / -1;
+}
+
+.project-edit .inline-edit__actions {
+  grid-column: 1 / -1;
+}
+
+.project-stats {
+  margin-bottom: 22px;
+}
+
+/* Tabs */
+.project-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.project-tab {
+  padding: 9px 18px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease,
+    box-shadow 0.12s ease,
+    transform 0.12s ease;
+}
+
+.project-tab:hover {
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+
+.project-tab--active {
+  background: var(--accent);
+  border-color: var(--ink);
+  color: #ffffff;
+  box-shadow: var(--shadow-hard);
+  transform: translate(-1px, -1px);
+}
+
+.project-tab--active:hover {
+  background: var(--accent-strong);
+  color: #ffffff;
+}
+
+/* Task / role panels */
+.project-tasks,
+.project-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.project-task-list-panel,
+.project-role-list-panel {
+  min-width: 0;
+}
+
+.project-add-panel {
+  padding: 22px 22px 18px;
+}
+
+.project-add-panel h2 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.project-panel-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.project-panel-head h2 {
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.project-panel-head__meta {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+}
+
+.project-task__assign {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 2px dashed var(--line);
+}
+
+.project-task__assign .field {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.project-task__assignee {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Roles */
+.project-role-list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-role-card {
+  padding: 16px 18px 14px;
+}
+
+.project-role-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.project-role-card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.project-role-card__title h3 {
+  font-size: 1rem;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.project-role-card__head .role-chip {
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.project-role-card__actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.project-role-card__notes {
+  margin-top: 8px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.project-role-card__assignee {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.project-role-card__person {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.project-role-card__person-role {
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+}
+
+.project-role-card__unassigned {
+  font-size: 0.8125rem;
+  font-style: italic;
+  color: var(--ink-faint);
+}
+
+.project-role-card__assign-select {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px dashed var(--line);
+}
+
+.project-role-card__assign-select label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.project-role-edit {
+  padding: 2px 0;
+}
+
+.project-role-edit .project-role-card__actions {
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+/* Project calendar reuses the shared calendar grid */
+.project-calendar .calendar-layout {
+  margin: 0;
+}
+
+/* Responsive: wide laptops */
+@media (max-width: 1279px) {
+  .projects-layout {
+    grid-template-columns: minmax(280px, 310px) minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .project-tasks,
+  .project-roles {
+    gap: 20px;
+  }
+}
+
+/* Responsive: tablets and narrow windows */
+@media (max-width: 1100px) {
+  .project-tasks,
+  .project-roles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1023px) {
+  .projects-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .project-edit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-edit__wide {
+    grid-column: auto;
+  }
+}
+
+/* Responsive: phones */
+@media (max-width: 640px) {
+  .projects-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-card__link {
+    padding: 16px 16px 14px;
+  }
+
+  .project-add-panel {
+    padding: 18px 16px 14px;
+  }
+
+  .project-edit {
+    padding: 18px 16px 14px;
+  }
+
+  .project-tab {
+    flex: 1 1 auto;
+    padding: 8px 12px;
+    font-size: 0.8125rem;
+  }
+
+  .project-panel-head {
+    align-items: flex-start;
+  }
+
+  .project-task__assign {
+    gap: 10px;
+  }
+
+  .project-task__assign .field {
+    flex: 1 1 100%;
+  }
+
+  .project-role-card {
+    padding: 14px 14px 12px;
+  }
+}

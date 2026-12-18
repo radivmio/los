@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+﻿import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingsRepository } from "@/lib/data/settings-repository";
 import { createInMemorySettingsRepository } from "@/test/support/in-memory-settings-repository";
 import { GET as getSettingsRoute, PUT as putSettingsRoute } from "./route";
@@ -20,7 +20,7 @@ beforeEach(() => {
   mocks.repository = createInMemorySettingsRepository();
 });
 
-const DEFAULT_ORDER = ["home", "shortcuts", "people", "tasks", "notes", "calendar"];
+const DEFAULT_ORDER = ["home", "shortcuts", "people", "tasks", "projects", "notes", "calendar"];
 
 function jsonRequest(method: string, body?: unknown): Request {
   return new Request("http://localhost/api/settings", {
@@ -54,7 +54,7 @@ describe("settings API", () => {
   });
 
   it("saves a reordered feature list", async () => {
-    const order = ["calendar", "tasks", "home", "shortcuts", "people", "notes"];
+    const order = ["calendar", "tasks", "home", "shortcuts", "people", "projects", "notes"];
     const put = await putSettingsRoute(
       jsonRequest("PUT", { hiddenFeatures: ["people"], featureOrder: order }),
     );

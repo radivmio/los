@@ -1,4 +1,4 @@
-import type { Firestore } from "firebase/firestore";
+﻿import type { Firestore } from "firebase/firestore";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeatureId, WorkspaceSettings } from "../domain/settings";
 import {
@@ -48,7 +48,7 @@ vi.mock("firebase/firestore", () => ({
 
 let repository: SettingsRepository;
 
-const DEFAULT_ORDER: FeatureId[] = ["home", "shortcuts", "people", "tasks", "notes", "calendar"];
+const DEFAULT_ORDER: FeatureId[] = ["home", "shortcuts", "people", "tasks", "projects", "notes", "calendar"];
 
 beforeEach(() => {
   fake.documents.clear();
@@ -81,6 +81,7 @@ describe("parseSettingsDocument", () => {
       "home",
       "people",
       "shortcuts",
+      "projects",
       "notes",
     ]);
   });
@@ -96,6 +97,7 @@ describe("parseSettingsDocument", () => {
       "home",
       "shortcuts",
       "people",
+      "projects",
       "notes",
       "calendar",
     ]);
@@ -137,7 +139,7 @@ describe("Firestore settings repository", () => {
   it("saves to settings/workspace and reads it back", async () => {
     const settings: WorkspaceSettings = {
       hiddenFeatures: ["tasks"],
-      featureOrder: ["people", "home", "shortcuts", "tasks", "notes", "calendar"],
+      featureOrder: ["people", "home", "shortcuts", "tasks", "projects", "notes", "calendar"],
       updatedAt: "2026-12-17T10:00:00.000Z",
     };
 
@@ -146,7 +148,7 @@ describe("Firestore settings repository", () => {
     const stored = fake.documents.get(SETTINGS_COLLECTION)?.get(WORKSPACE_SETTINGS_ID);
     expect(stored).toEqual({
       hiddenFeatures: ["tasks"],
-      featureOrder: ["people", "home", "shortcuts", "tasks", "notes", "calendar"],
+      featureOrder: ["people", "home", "shortcuts", "tasks", "projects", "notes", "calendar"],
       updatedAt: "2026-12-17T10:00:00.000Z",
     });
     await expect(repository.get()).resolves.toEqual(settings);

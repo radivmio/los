@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { ValidationError } from "./errors";
 import {
   DEFAULT_FEATURE_ORDER,
@@ -10,7 +10,7 @@ import {
   parseWorkspaceSettingsDraft,
 } from "./settings";
 
-const DEFAULT_ORDER = ["home", "shortcuts", "people", "tasks", "notes", "calendar"];
+const DEFAULT_ORDER = ["home", "shortcuts", "people", "tasks", "projects", "notes", "calendar"];
 
 describe("settings domain", () => {
   it("defines every feature with routes", () => {
@@ -19,6 +19,7 @@ describe("settings domain", () => {
       "shortcuts",
       "people",
       "tasks",
+      "projects",
       "notes",
       "calendar",
     ]);
@@ -27,6 +28,7 @@ describe("settings domain", () => {
       "shortcuts",
       "people",
       "tasks",
+      "projects",
       "notes",
       "calendar",
     ]);
@@ -37,6 +39,8 @@ describe("settings domain", () => {
     expect(featureForPath("/people/abc")).toMatchObject({ id: "people" });
     expect(featureForPath("/tasks")).toMatchObject({ id: "tasks" });
     expect(featureForPath("/tasks/abc")).toMatchObject({ id: "tasks" });
+    expect(featureForPath("/projects")).toMatchObject({ id: "projects" });
+    expect(featureForPath("/projects/abc")).toMatchObject({ id: "projects" });
     expect(featureForPath("/notes")).toMatchObject({ id: "notes" });
     expect(featureForPath("/notes/abc")).toMatchObject({ id: "notes" });
     expect(featureForPath("/calendar")).toMatchObject({ id: "calendar" });
@@ -56,6 +60,7 @@ describe("settings domain", () => {
     expect(isFeatureId("shortcuts")).toBe(true);
     expect(isFeatureId("people")).toBe(true);
     expect(isFeatureId("tasks")).toBe(true);
+    expect(isFeatureId("projects")).toBe(true);
     expect(isFeatureId("notes")).toBe(true);
     expect(isFeatureId("calendar")).toBe(true);
     expect(isFeatureId("settings")).toBe(false);
@@ -80,6 +85,7 @@ describe("settings domain", () => {
       "home",
       "people",
       "shortcuts",
+      "projects",
       "notes",
     ]);
     expect(orderFeatures(["tasks", "tasks"])).toEqual([
@@ -87,6 +93,7 @@ describe("settings domain", () => {
       "home",
       "shortcuts",
       "people",
+      "projects",
       "notes",
       "calendar",
     ]);
@@ -97,7 +104,15 @@ describe("settings domain", () => {
       }),
     ).toEqual({
       hiddenFeatures: [],
-      featureOrder: ["calendar", "home", "shortcuts", "people", "tasks", "notes"],
+      featureOrder: [
+        "calendar",
+        "home",
+        "shortcuts",
+        "people",
+        "tasks",
+        "projects",
+        "notes",
+      ],
     });
   });
 

@@ -67,9 +67,10 @@ before status existed are treated as `open`.
 
 ## Feature 4 — Settings (Reorder / Hide Features)
 
-`/settings` lists every feature (`home` → displayed as **Home**, `people`, `tasks`,
-`notes` → displayed as **Sticky notes**, and `calendar`) with a **Visible / Archived** status,
-**Archive** / **Restore** buttons, and drag handles to set the sidebar order.
+`/settings` lists every feature (`home` → displayed as **Home**, `shortcuts`, `people`,
+`tasks`, `projects`, `notes` → displayed as **Sticky notes**, and `calendar`) with a
+**Visible / Archived** status, **Archive** / **Restore** buttons, and drag handles to set
+the sidebar order.
 
 - Drag a feature by its dotted handle and drop it on another row to reorder; touch drags
   use a pointer fallback and keyboard users can move the focused handle with Arrow Up /
@@ -114,6 +115,30 @@ text or tag, edited inline (body and tags), and removed. The header summary show
 count and distinct tag count, and each note gets a deterministic pastel tone and update date.
 Sticky notes can be archived from Settings and restored like every other feature.
 
+## Feature 7 — Projects (Roles, People, Tasks & Calendar)
+
+`/projects` gives every project its own page with roles (assigned to people from People),
+tasks tied to those roles and people, and a calendar showing the project's tasks by due
+date.
+
+- **Project** — name (up to 100 chars), optional description (up to 1000), status (`active`,
+  `paused`, or `completed`), start date, and due date (on or after the start date). The
+  project list sorts active first, then soonest due date, then name, and shows role count,
+  distinct people count, done/total tasks, and a progress bar.
+- **Roles** — titled seats on the project with optional notes and an optional assigned
+  person. Titles are unique per project (case-insensitive). Removing a role clears
+  `roleId` on its tasks but keeps each task's `assigneeId`.
+- **Project tasks** — title, tags, time needed, energy needed, due date, status
+  (`open`/`done`), optional role, and optional assignee. The panel filters by status, lets
+  each task's role/assignee be changed inline, sets/clears `completedAt` on done/open, and
+  confirms removals.
+- **Project calendar** — reuses the shared calendar grid/agenda domain helpers and shows
+  the project's tasks on their due dates with day selection and month navigation.
+- Roles and tasks are stored embedded in the project document and mutated through nested
+  API routes, each returning the updated project. Projects is registered as a feature in
+  Settings (default order: Home, Shortcuts, People, Tasks, Projects, Sticky notes,
+  Calendar) and can be archived/restored like the others.
+
 ### Using the app
 
 ```bash
@@ -134,10 +159,13 @@ Open http://localhost:3000.
   due date; mark tasks done/open, filter by status, search, and remove tasks.
 - `/notes` — sticky notes board: add, search, edit inline, and remove notes with the same
   tag rules as tasks; notes are sorted newest first.
+- `/projects` — projects list: start a project and search your projects.
+- `/projects/[id]` — project page: edit/remove the project, manage roles and assigned
+  people, add/toggle/assign/remove project tasks, and browse the project calendar.
 - `/calendar` — month calendar showing tasks on their due dates, with a selected-day
   agenda.
 - `/settings` — workspace settings: reorder features in the sidebar, and archive or
-  restore Home, People, Tasks, Sticky notes, and Calendar.
+  restore Home, Shortcuts, People, Tasks, Projects, Sticky notes, and Calendar.
 
 The sidebar footer shows the running app version from `package.json` (resolved server-side
 in the root layout).
@@ -201,7 +229,18 @@ containment).
 | `PATCH` | `/api/notes/:id` | Update a sticky note `{ body, tags }` |
 | `DELETE` | `/api/notes/:id` | Remove a sticky note |
 | `GET` | `/api/settings` | Fetch workspace settings (defaults to none hidden) |
-| `PUT` | `/api/settings` | Save `{ hiddenFeatures: ("home" \| "people" \| "tasks" \| "notes" \| "calendar")[], featureOrder?: ("home" \| "people" \| "tasks" \| "notes" \| "calendar")[] }` |
+| `PUT` | `/api/settings` | Save `{ hiddenFeatures: ("home" \| "shortcuts" \| "people" \| "tasks" \| "projects" \| "notes" \| "calendar")[], featureOrder?: (...)[] }` |
+| `GET` | `/api/projects` | List projects (active first, then due date, then name) |
+| `POST` | `/api/projects` | Create a project `{ name, description?, status?, startDate, dueDate }` |
+| `GET` | `/api/projects/:id` | Fetch one project with roles and tasks |
+| `PATCH` | `/api/projects/:id` | Update project details |
+| `DELETE` | `/api/projects/:id` | Remove a project |
+| `POST` | `/api/projects/:id/roles` | Add a role `{ title, notes?, personId? }` |
+| `PATCH` | `/api/projects/:id/roles/:roleId` | Update a role |
+| `DELETE` | `/api/projects/:id/roles/:roleId` | Remove a role (tasks keep `assigneeId`) |
+| `POST` | `/api/projects/:id/tasks` | Add a project task `{ title, tags, timeMinutes, energy, dueDate, status?, roleId?, assigneeId? }` |
+| `PATCH` | `/api/projects/:id/tasks/:taskId` | Update a project task |
+| `DELETE` | `/api/projects/:id/tasks/:taskId` | Remove a project task |
 
 Validation failures return `400` with `{ error: { code, message, fields } }`; unknown ids
 return `404` with `{ error: { code: "NOT_FOUND", message } }`.
@@ -262,6 +301,37 @@ Collection: **`tasks`** — one document per task, document id = task id (UUID).
 deletes for tasks also run inside Firestore transactions, and malformed task documents fail
 loudly with `StoreError` → `500`.
 
+Collection: **`projects`** — one document per project, document id = project id (UUID),
+with roles and tasks embedded as arrays.
+
+```json
+{
+  "name": "Website relaunch",
+  "description": "New marketing site",
+  "status": "active",
+  "startDate": "2026-12-01",
+  "dueDate": "2026-12-31",
+  "roles": [
+    { "id": "role-uuid", "title": "Project lead", "notes": "Runs the plan", "personId": "person-uuid" }
+  ],
+  "tasks": [
+    {
+      "id": "task-uuid", "title": "Draft plan", "tags": ["launch"], "timeMinutes": 45,
+      "energy": "high", "dueDate": "2026-12-20", "status": "open", "completedAt": null,
+      "roleId": "role-uuid", "assigneeId": "person-uuid",
+      "createdAt": "2026-12-17T09:00:00.000Z", "updatedAt": "2026-12-17T09:00:00.000Z"
+    }
+  ],
+  "createdAt": "2026-12-17T09:00:00.000Z",
+  "updatedAt": "2026-12-17T09:00:00.000Z"
+}
+```
+
+`status` is `"active"`, `"paused"`, or `"completed"`. Role `personId`, task `roleId`, and
+task `assigneeId` are validated against People and the project's roles before writes.
+Updates and deletes run inside Firestore transactions, and malformed project documents fail
+loudly with `StoreError` → `500`.
+
 Collection: **`notes`** — one document per sticky note, document id = note id (UUID).
 
 ```json
@@ -300,21 +370,22 @@ Document: **`settings/workspace`** — one workspace settings document.
 ```json
 {
   "hiddenFeatures": ["tasks"],
-  "featureOrder": ["home", "people", "tasks", "notes", "calendar"],
+  "featureOrder": ["home", "shortcuts", "people", "tasks", "projects", "notes", "calendar"],
   "updatedAt": "2026-12-17T10:00:00.000Z"
 }
 ```
 
 `hiddenFeatures` may be empty. `featureOrder` was added later; documents without it read
-back with the default order `["home", "people", "tasks", "notes", "calendar"]`, and a partial
-order has any missing features appended in that default order. There is no document until
-settings are first saved, and a missing document is treated as "nothing hidden, default
-order". Unknown or malformed values fail loudly with `StoreError` → `500`.
+back with the default order `["home", "shortcuts", "people", "tasks", "projects", "notes",
+"calendar"]`, and a partial order has any missing features appended in that default order.
+There is no document until settings are first saved, and a missing document is treated as
+"nothing hidden, default order". Unknown or malformed values fail loudly with `StoreError`
+→ `500`.
 
 ### Rules
 
-`firestore.rules` opens the `people`, `tasks`, `notes`, `settings`, and `sites` collections
-(single-user project, no Auth), while leaving every other path denied:
+`firestore.rules` opens the `people`, `tasks`, `notes`, `settings`, `sites`, and `projects`
+collections (single-user project, no Auth), while leaving every other path denied:
 
 ```
 rules_version = '2';
@@ -335,6 +406,9 @@ service cloud.firestore {
     match /sites/{siteId} {
       allow read, write: if true;
     }
+    match /projects/{projectId} {
+      allow read, write: if true;
+    }
   }
 }
 ```
@@ -346,8 +420,8 @@ Firebase CLI from the repo root:
 firebase deploy --only firestore:rules --project los4-99971
 ```
 
-Anyone with the app URL can read and write `people`, `tasks`, `notes`, `settings`, and
-`sites` until stronger rules (e.g. App Check or Auth) are added.
+Anyone with the app URL can read and write `people`, `tasks`, `notes`, `settings`,
+`sites`, and `projects` until stronger rules (e.g. App Check or Auth) are added.
 
 ## Project layout
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+﻿import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createInMemorySettingsRepository } from "../../test/support/in-memory-settings-repository";
 import type { SettingsRepository } from "../data/settings-repository";
 import { ValidationError } from "../domain/errors";
@@ -6,7 +6,7 @@ import * as settings from "./settings-service";
 
 let repository: SettingsRepository;
 
-const DEFAULT_ORDER = ["home", "shortcuts", "people", "tasks", "notes", "calendar"];
+const DEFAULT_ORDER = ["home", "shortcuts", "people", "tasks", "projects", "notes", "calendar"];
 
 beforeEach(() => {
   repository = createInMemorySettingsRepository();
@@ -48,7 +48,7 @@ describe("settings service", () => {
     );
     expect(saved).toEqual({
       hiddenFeatures: ["people"],
-      featureOrder: ["calendar", "tasks", "home", "people", "shortcuts", "notes"],
+      featureOrder: ["calendar", "tasks", "home", "people", "shortcuts", "projects", "notes"],
       updatedAt: "2026-12-17T10:30:00.000Z",
     });
     await expect(settings.getWorkspaceSettings(repository)).resolves.toEqual(saved);
@@ -65,6 +65,7 @@ describe("settings service", () => {
       "home",
       "shortcuts",
       "people",
+      "projects",
       "notes",
       "calendar",
     ]);

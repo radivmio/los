@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./Sidebar";
@@ -42,7 +42,7 @@ function navLabels(): (string | undefined)[] {
 }
 
 describe("Sidebar", () => {
-  it("shows the six workspace features by default and no Settings link", () => {
+  it("shows the seven workspace features by default and no Settings link", () => {
     render(<Sidebar version="0.1.1" />);
 
     const nav = primaryNav();
@@ -51,6 +51,7 @@ describe("Sidebar", () => {
       "Shortcuts",
       "People",
       "Tasks",
+      "Projects",
       "Sticky notes",
       "Calendar",
     ]);
@@ -83,6 +84,7 @@ describe("Sidebar", () => {
       "People",
       "Home",
       "Shortcuts",
+      "Projects",
       "Sticky notes",
     ]);
   });
@@ -96,6 +98,7 @@ describe("Sidebar", () => {
       "Home",
       "Shortcuts",
       "People",
+      "Projects",
       "Sticky notes",
     ]);
   });
@@ -124,7 +127,7 @@ describe("Sidebar", () => {
   it("keeps accessible names on every link when the phone layout collapses labels", () => {
     render(<Sidebar />);
 
-    for (const label of ["Home", "Shortcuts", "People", "Tasks", "Sticky notes", "Calendar"]) {
+    for (const label of ["Home", "Shortcuts", "People", "Tasks", "Projects", "Sticky notes", "Calendar"]) {
       const link = within(primaryNav()).getByRole("link", { name: label });
       expect(link).toHaveAttribute("aria-label", label);
       expect(link.querySelector(".nav__item-label")).toHaveTextContent(label);
@@ -163,20 +166,20 @@ describe("Sidebar", () => {
     navigation.pending = true;
     const { container } = render(<Sidebar />);
 
-    expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(6);
+    expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(7);
   });
 
   it("does not mark links pending once the navigation settles", () => {
     const { container } = render(<Sidebar />);
 
     expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(0);
-    expect(container.querySelectorAll('[data-pending="false"]')).toHaveLength(6);
+    expect(container.querySelectorAll('[data-pending="false"]')).toHaveLength(7);
   });
 
   it("renders an empty nav when every feature is archived", () => {
     render(
       <Sidebar
-        hiddenFeatures={["home", "shortcuts", "people", "tasks", "notes", "calendar"]}
+        hiddenFeatures={["home", "shortcuts", "people", "tasks", "projects", "notes", "calendar"]}
       />,
     );
 
@@ -200,6 +203,7 @@ describe("Sidebar", () => {
       "Home",
       "People",
       "Shortcuts",
+      "Projects",
       "Sticky notes",
     ]);
   });
