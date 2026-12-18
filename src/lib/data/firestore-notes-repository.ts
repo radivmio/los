@@ -6,7 +6,7 @@ import {
   runTransaction,
   setDoc,
   type Firestore,
-} from "firebase/firestore";
+} from "../firebase/firestore";
 import { NOTE_BODY_MAX_LENGTH, NOTE_MAX_TAGS, type StickyNote } from "../domain/note";
 import { StoreError } from "./store-error";
 import type { NoteRepository } from "./notes-repository";

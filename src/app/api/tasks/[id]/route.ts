@@ -1,3 +1,4 @@
+import { withApiAuth } from "@/lib/auth/guard";
 import { errorResponse, readJsonBody } from "@/lib/http/api";
 import { deleteTask, getTask, updateTask } from "@/lib/services/tasks-service";
 
@@ -5,7 +6,7 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(_request: Request, context: RouteContext): Promise<Response> {
+export const GET = withApiAuth<RouteContext>(async (_request, context) => {
   try {
     const { id } = await context.params;
     const task = await getTask(id);
@@ -13,9 +14,9 @@ export async function GET(_request: Request, context: RouteContext): Promise<Res
   } catch (error) {
     return errorResponse(error);
   }
-}
+});
 
-export async function PATCH(request: Request, context: RouteContext): Promise<Response> {
+export const PATCH = withApiAuth<RouteContext>(async (request, context) => {
   try {
     const { id } = await context.params;
     const body = await readJsonBody(request);
@@ -24,9 +25,9 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Re
   } catch (error) {
     return errorResponse(error);
   }
-}
+});
 
-export async function DELETE(_request: Request, context: RouteContext): Promise<Response> {
+export const DELETE = withApiAuth<RouteContext>(async (_request, context) => {
   try {
     const { id } = await context.params;
     await deleteTask(id);
@@ -34,4 +35,4 @@ export async function DELETE(_request: Request, context: RouteContext): Promise<
   } catch (error) {
     return errorResponse(error);
   }
-}
+});

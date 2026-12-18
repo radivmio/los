@@ -6,7 +6,7 @@ import {
   runTransaction,
   setDoc,
   type Firestore,
-} from "firebase/firestore";
+} from "../firebase/firestore";
 import {
   SITE_DESCRIPTION_MAX_LENGTH,
   SITE_TITLE_MAX_LENGTH,

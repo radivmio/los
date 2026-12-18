@@ -1,5 +1,4 @@
-import type { Firestore } from "firebase/firestore";
-import { getDb } from "../firebase/client";
+import { getDb, type Firestore } from "../firebase/firestore";
 import { createFirestoreSettingsRepository } from "./firestore-settings-repository";
 import type { SettingsRepository } from "./settings-repository";
 

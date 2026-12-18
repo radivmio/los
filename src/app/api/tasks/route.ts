@@ -1,18 +1,19 @@
+import { withApiAuth } from "@/lib/auth/guard";
 import { errorResponse, readJsonBody } from "@/lib/http/api";
 import { createTask, listTasks } from "@/lib/services/tasks-service";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(): Promise<Response> {
+export const GET = withApiAuth(async () => {
   try {
     const tasks = await listTasks();
     return Response.json({ tasks });
   } catch (error) {
     return errorResponse(error);
   }
-}
+});
 
-export async function POST(request: Request): Promise<Response> {
+export const POST = withApiAuth(async (request) => {
   try {
     const body = await readJsonBody(request);
     const task = await createTask(body);
@@ -20,4 +21,4 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     return errorResponse(error);
   }
-}
+});

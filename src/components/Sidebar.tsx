@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link, { useLinkStatus } from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   DEFAULT_FEATURE_ORDER,
   FEATURES,
@@ -16,6 +17,7 @@ interface SidebarProps {
   featureOrder?: FeatureId[];
   branch?: string;
   commit?: string;
+  authEnabled?: boolean;
 }
 
 /**
@@ -88,8 +90,25 @@ export function Sidebar({
   featureOrder = [...DEFAULT_FEATURE_ORDER],
   branch = "unknown",
   commit = "unknown",
+  authEnabled = false,
 }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleSignOut() {
+    if (signingOut) {
+      return;
+    }
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Clearing the cookie client-side is best-effort; still land on login.
+    }
+    router.replace("/login");
+    router.refresh();
+  }
   const workspaceSettings = useWorkspaceSettings();
   const activeHiddenFeatures = workspaceSettings?.hiddenFeatures ?? hiddenFeatures;
   const activeFeatureOrder = workspaceSettings?.featureOrder ?? featureOrder;
@@ -175,6 +194,16 @@ export function Sidebar({
           {branch}
         </p>
         <p className="sidebar__version">{commit}</p>
+        {authEnabled ? (
+          <button
+            type="button"
+            className="sidebar__signout"
+            onClick={handleSignOut}
+            disabled={signingOut}
+          >
+            {signingOut ? "Signing out..." : "Sign out"}
+          </button>
+        ) : null}
       </div>
     </aside>
   );

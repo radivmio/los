@@ -6,7 +6,7 @@ import {
   runTransaction,
   setDoc,
   type Firestore,
-} from "firebase/firestore";
+} from "../firebase/firestore";
 import type { Evaluation, Person } from "../domain/person";
 import { METRIC_IDS, isMetricId, isValidScore } from "../domain/rubric";
 import { StoreError, type PeopleRepository } from "./people-repository";

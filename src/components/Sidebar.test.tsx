@@ -1,13 +1,23 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./Sidebar";
 import { ArchivedFeatureBanner } from "./ArchivedFeatureBanner";
 
-const navigation = vi.hoisted(() => ({ pathname: "/", pending: false }));
+const navigation = vi.hoisted(() => ({
+  pathname: "/",
+  pending: false,
+  replace: vi.fn(),
+  refresh: vi.fn(),
+}));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
+  useRouter: () => ({
+    replace: navigation.replace,
+    refresh: navigation.refresh,
+  }),
 }));
 
 vi.mock("next/link", () => ({
@@ -276,5 +286,28 @@ describe("ArchivedFeatureBanner", () => {
     navigation.pathname = "/tasks";
     const { container } = render(<ArchivedFeatureBanner hiddenFeatures={["people"]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("Sidebar sign out", () => {
+  it("hides the sign-out button when auth is not enabled", () => {
+    render(<Sidebar commit="8d8b8ba" />);
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+  });
+
+  it("posts to logout and returns to the login page", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+    navigation.replace.mockClear();
+    navigation.refresh.mockClear();
+    const user = userEvent.setup();
+    render(<Sidebar authEnabled />);
+
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/login"));
+    expect(navigation.refresh).toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", { method: "POST" });
+    vi.unstubAllGlobals();
   });
 });

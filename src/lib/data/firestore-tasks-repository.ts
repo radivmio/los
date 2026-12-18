@@ -6,7 +6,7 @@ import {
   runTransaction,
   setDoc,
   type Firestore,
-} from "firebase/firestore";
+} from "../firebase/firestore";
 import {
   TASK_MAX_TAGS,
   TASK_TIME_MINUTES_MAX,
