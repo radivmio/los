@@ -1,4 +1,3 @@
-import { withApiAuth } from "@/lib/auth/guard";
 import { errorResponse, readJsonBody } from "@/lib/http/api";
 import { clearEvaluation, saveEvaluation } from "@/lib/services/people-service";
 
@@ -6,7 +5,7 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export const PUT = withApiAuth<RouteContext>(async (request, context) => {
+export async function PUT(request: Request, context: RouteContext): Promise<Response> {
   try {
     const { id } = await context.params;
     const body = await readJsonBody(request);
@@ -15,9 +14,9 @@ export const PUT = withApiAuth<RouteContext>(async (request, context) => {
   } catch (error) {
     return errorResponse(error);
   }
-});
+}
 
-export const DELETE = withApiAuth<RouteContext>(async (_request, context) => {
+export async function DELETE(_request: Request, context: RouteContext): Promise<Response> {
   try {
     const { id } = await context.params;
     const person = await clearEvaluation(id);
@@ -25,4 +24,4 @@ export const DELETE = withApiAuth<RouteContext>(async (_request, context) => {
   } catch (error) {
     return errorResponse(error);
   }
-});
+}

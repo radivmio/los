@@ -1,11 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
-import { headers } from "next/headers";
 import { ArchivedFeatureBanner } from "@/components/ArchivedFeatureBanner";
 import { Sidebar } from "@/components/Sidebar";
 import { UtilityBar } from "@/components/UtilityBar";
 import { WorkspaceSettingsProvider } from "@/components/WorkspaceSettingsProvider";
-import { getAuthState } from "@/lib/auth/config";
 import { DEFAULT_WORKSPACE_SETTINGS } from "@/lib/domain/settings";
 import { getCurrentBranch, getCurrentCommit } from "@/lib/git-commit";
 import { getWorkspaceSettings } from "@/lib/services/settings-service";
@@ -38,17 +36,6 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const requestHeaders = await headers();
-  const bareShell = requestHeaders.get("x-lifeos-bare-shell") === "1";
-
-  if (bareShell) {
-    return (
-      <html lang="en" className={`${bricolage.variable} ${instrumentSans.variable}`}>
-        <body>{children}</body>
-      </html>
-    );
-  }
-
   let hiddenFeatures = DEFAULT_WORKSPACE_SETTINGS.hiddenFeatures;
   let featureOrder = DEFAULT_WORKSPACE_SETTINGS.featureOrder;
   try {
@@ -78,7 +65,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               featureOrder={featureOrder}
               branch={getCurrentBranch()}
               commit={getCurrentCommit()}
-              authEnabled={getAuthState().status === "configured"}
             />
             <main id="main-content" className="app-main" tabIndex={-1}>
               <UtilityBar />

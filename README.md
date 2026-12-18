@@ -202,73 +202,17 @@ containment).
 | `DELETE` | `/api/notes/:id` | Remove a sticky note |
 | `GET` | `/api/settings` | Fetch workspace settings (defaults to none hidden) |
 | `PUT` | `/api/settings` | Save `{ hiddenFeatures: ("home" \| "people" \| "tasks" \| "notes" \| "calendar")[], featureOrder?: ("home" \| "people" \| "tasks" \| "notes" \| "calendar")[] }` |
-| `POST` | `/api/auth/login` | Exchange `{ password }` for the `lifeos_session` cookie |
-| `POST` | `/api/auth/logout` | Clear the `lifeos_session` cookie |
 
-Every `/api/*` route except `/api/auth/login` and `/api/auth/logout` requires the
-authenticated session cookie and returns `401` otherwise. Validation failures return `400`
-with `{ error: { code, message, fields } }`; unknown ids return `404` with
-`{ error: { code: "NOT_FOUND", message } }`.
-
-## Deploying to Vercel (single-user access)
-
-LifeOS is gated by a single workspace password. In production every page and every
-`/api/*` route requires a valid HMAC-signed `lifeos_session` cookie; unauthenticated page
-requests redirect to `/login`, and API requests return `401` with a JSON error. The proxy
-in `src/proxy.ts` is the first gate, and each API handler is also wrapped with
-`withApiAuth`, so the check still runs inside the route runtime. Failed logins are throttled
-per client IP (5 attempts per 15 minutes per warm instance).
-
-Production fails closed: if `LIFEOS_PASSWORD` or `LIFEOS_SESSION_SECRET` is missing, every
-page redirects to `/login` (which shows a setup message) and API routes return `503`
-`AUTH_NOT_CONFIGURED`. Local `next dev` stays open only when neither variable is set.
-
-### 1. Lock Firestore rules and create a service account
-
-The app reads and writes Firestore through the Firebase Admin SDK in production, so the
-browser never talks to Firestore directly. Publish the locked rules in `firestore.rules`
-that deny all client reads/writes:
-
-```bash
-npx firebase-tools deploy --only firestore:rules --project los4-99971
-```
-
-In Firebase Console -> Project settings -> Service accounts -> Generate new private key,
-store the JSON as `FIREBASE_SERVICE_ACCOUNT_JSON` (or split its `project_id`,
-`client_email`, and `private_key` across the three `FIREBASE_*` variables). Never commit
-the key. Without Admin credentials, production fails closed and data pages return `500`.
-
-### 2. Set Vercel environment variables
-
-Import the repository in Vercel (Framework Preset: Next.js; no `vercel.json` needed) and add
-these variables for Production and Preview:
-
-| Variable | Value |
-| --- | --- |
-| `LIFEOS_PASSWORD` | A long, unique workspace password |
-| `LIFEOS_SESSION_SECRET` | At least 32 random characters, e.g. `openssl rand -base64 32` |
-| `LIFEOS_SESSION_TTL_SECONDS` | Optional; defaults to `2592000` (30 days) |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | Full service account JSON (or use the three `FIREBASE_*` fields) |
-
-`NEXT_PUBLIC_FIREBASE_*` variables are only a local-development fallback and are not used
-when `NODE_ENV=production`. Rotating `LIFEOS_PASSWORD` or `LIFEOS_SESSION_SECRET`
-immediately invalidates existing sessions. For an extra layer, enable Vercel Deployment
-Protection (Vercel Authentication) for preview and production URLs.
-
-### 3. Deploy and use
-
-Deploy with `vercel --prod` or from the Vercel dashboard. Open the deployment URL, enter the
-workspace password on `/login`, and use the app normally. **Sign out** in the sidebar footer
-clears the cookie. For local work, copy `.env.example` to `.env.local`, fill in the same
-values, and run `npm run dev`; `.env.local` is gitignored.
+Validation failures return `400` with `{ error: { code, message, fields } }`; unknown ids
+return `404` with `{ error: { code: "NOT_FOUND", message } }`.
 
 ## Firebase / Firestore
 
-The app is connected to Firebase project **`los4-99971`**. Production server code uses the
-Firebase Admin SDK (`src/lib/firebase/admin.ts` + `src/lib/firebase/firestore.ts`) with
-service account credentials from the environment. The legacy web SDK config in
-`src/lib/firebase/config.ts` is only a non-production fallback when Admin credentials are
-absent (so local development keeps working); it is never used when `NODE_ENV=production`.
+The app is connected to Firebase project **`los4-99971`** using the Firebase web SDK. The
+config lives in `src/lib/firebase/config.ts`; each field can be overridden at build time
+with the matching `NEXT_PUBLIC_FIREBASE_*` variable (see `.env.example`). The
+`measurementId` is present for Analytics, but Analytics is not initialized (only Firestore
+is used).
 
 ### Data model
 
@@ -369,28 +313,41 @@ order". Unknown or malformed values fail loudly with `StoreError` → `500`.
 
 ### Rules
 
-`firestore.rules` denies all direct client reads and writes. The Next.js server uses the
-Admin SDK, which bypasses these rules and is the only path to the data:
+`firestore.rules` opens the `people`, `tasks`, `notes`, `settings`, and `sites` collections
+(single-user project, no Auth), while leaving every other path denied:
 
 ```
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+    match /people/{personId} {
+      allow read, write: if true;
+    }
+    match /tasks/{taskId} {
+      allow read, write: if true;
+    }
+    match /notes/{noteId} {
+      allow read, write: if true;
+    }
+    match /settings/{docId} {
+      allow read, write: if true;
+    }
+    match /sites/{siteId} {
+      allow read, write: if true;
     }
   }
 }
 ```
 
-Publish them with:
+Publish them from the Firebase console (Firestore → Rules → paste → Publish), or with the
+Firebase CLI from the repo root:
 
 ```bash
-npx firebase-tools deploy --only firestore:rules --project los4-99971
+firebase deploy --only firestore:rules --project los4-99971
 ```
 
-Because direct client access is denied, expose the app only through the password-gated
-Vercel deployment and keep the service account key in Vercel environment variables.
+Anyone with the app URL can read and write `people`, `tasks`, `notes`, `settings`, and
+`sites` until stronger rules (e.g. App Check or Auth) are added.
 
 ## Project layout
 
@@ -406,26 +363,15 @@ src/
     notes/page.tsx                 Sticky notes board (server component)
     calendar/page.tsx              Calendar month view (server component)
     settings/page.tsx              Settings page (server component)
-    login/page.tsx                 Password sign-in page (server component)
-    api/people/...                 People route handlers (REST, auth-wrapped)
+    api/people/...                 People route handlers (REST)
     api/sites/...                  Sites route handlers (REST, including visit recording)
     api/tasks/...                  Tasks route handlers (REST)
     api/notes/...                  Sticky notes route handlers (REST)
     api/settings/route.ts          Settings route handlers (REST)
-    api/auth/login/route.ts        Password login -> signed session cookie
-    api/auth/logout/route.ts       Clears the session cookie
-  proxy.ts                         Next.js 16 request gate: redirects pages, 401s APIs
-  components/                      Client UI (home dashboard, shortcuts, roster, detail, rubric form, task inbox, sticky notes, calendar, settings, login form)
+  components/                      Client UI (home dashboard, shortcuts, roster, detail, rubric form, task inbox, sticky notes, calendar, settings)
   lib/
-    auth/config.ts                 Single-user auth env resolution (fails closed in production)
-    auth/session.ts                HMAC session tokens, password check, cookie serialization
-    auth/guard.ts                  Server-side API auth check + withApiAuth wrapper
-    auth/throttle.ts               In-memory login attempt throttle
-    auth/next-path.ts              Safe post-login redirect path sanitizer
-    firebase/admin.ts              Firebase Admin app + service account credential loader
-    firebase/firestore.ts          Firestore adapter (Admin in production, web fallback in dev)
-    firebase/config.ts             Legacy web SDK config (non-production fallback only)
-    firebase/client.ts             Web SDK app + Firestore singletons (dev fallback)
+    firebase/config.ts             Firebase web config (with env overrides)
+    firebase/client.ts             App + Firestore singletons
     git-commit.ts                  Current git branch and commit hash for the sidebar footer
     domain/                        Pure rubric math, site/task/note validation, shared tag parsing, calendar grid, home selection, settings, errors
     domain/tags.ts                 Shared tag normalization rules for tasks and sticky notes
@@ -458,7 +404,7 @@ src/
     http/api.ts                    JSON body parsing + error-to-response mapping
     format.ts                      Display formatting helpers
   test/support/                    In-memory repositories for tests
-firestore.rules                    Deny-all client rules; server accesses data via Admin SDK
+firestore.rules                    Open rules for people, sites, tasks, notes, and settings collections
 firebase.json                      Firestore rules/indexes config for the Firebase CLI
 ```
 
@@ -480,11 +426,7 @@ npm run test:watch # Vitest in watch mode
   sticky-note validation, shared tag rules, calendar grid/date/week helpers, home
   top-shortcut and today-task selectors, and settings validation.
 - `src/lib/data/firestore-*-repository.test.ts` — repositories + document parsing against
-  a mocked Firestore adapter (fake in-memory documents).
-- `src/lib/firebase/admin.test.ts`, `src/lib/firebase/firestore.test.ts` — service account
-  env parsing and Admin/fallback Firestore adapter behavior.
-- `src/lib/auth/*.test.ts`, `src/proxy.test.ts`, `src/app/api/auth/**/route.test.ts` —
-  auth config, session tokens, throttle, guard, login/logout routes, and proxy gating.
+  a mocked Firestore SDK (fake in-memory documents).
 - `src/lib/services/*-service.test.ts` — people, site, task, sticky-note, and settings use
   cases against in-memory repositories.
 - `src/app/api/**/api.test.ts` — route handlers (status codes, error envelopes).
@@ -494,7 +436,7 @@ npm run test:watch # Vitest in watch mode
   add/search/validation, the full evaluation flow (live preview, autosave, clear, bandwidth
   guardrail, edit, remove), the task inbox (add, validation, status completion and filters,
   search, remove), sticky notes (add, inline edit, remove, search, validation), the
-  calendar month grid/day agenda, login form, and settings/sidebar/archive banner behavior.
+  calendar month grid/day agenda, and settings/sidebar/archive banner behavior.
 - `src/lib/format.test.ts`, `src/lib/firebase/config.test.ts` — formatting and config.
 - `src/app/design.test.ts` — visual identity, responsive breakpoints, skip link, touch and
   typography safeguards, and confirmation dialog styles.

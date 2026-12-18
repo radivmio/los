@@ -1,4 +1,5 @@
-import { getDb, type Firestore } from "../firebase/firestore";
+import type { Firestore } from "firebase/firestore";
+import { getDb } from "../firebase/client";
 import { createFirestoreTaskRepository } from "./firestore-tasks-repository";
 import type { TaskRepository } from "./tasks-repository";
 

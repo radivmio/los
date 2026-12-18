@@ -1,4 +1,4 @@
-import type { Firestore } from "../firebase/firestore";
+import type { Firestore } from "firebase/firestore";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Site } from "../domain/site";
 import {
@@ -39,7 +39,7 @@ const fake = vi.hoisted(() => {
   return { documents, failures, snapshotOf, write };
 });
 
-vi.mock("../firebase/firestore", () => ({
+vi.mock("firebase/firestore", () => ({
   collection: (_db: unknown, name: string) => ({ path: name }),
   doc: (_db: unknown, name: string, id: string) => ({ path: name, id }),
   getDocs: async (reference: { path: string }) => {

@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, type Firestore } from "../firebase/firestore";
+import { doc, getDoc, setDoc, type Firestore } from "firebase/firestore";
 import {
   FEATURE_IDS,
   isFeatureId,
