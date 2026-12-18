@@ -5,6 +5,31 @@ import { describe, expect, it } from "vitest";
 const css = readFileSync(fileURLToPath(new URL("./globals.css", import.meta.url)), "utf8");
 const layout = readFileSync(fileURLToPath(new URL("./layout.tsx", import.meta.url)), "utf8");
 
+function cssToken(name: string): string {
+  const match = css.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6});`));
+  if (!match) {
+    throw new Error(`Missing CSS token ${name}`);
+  }
+  return match[1];
+}
+
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = hex
+    .slice(1)
+    .match(/.{2}/g)!
+    .map((channel) => {
+      const value = parseInt(channel, 16) / 255;
+      return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(foreground: string, background: string): number {
+  const lighter = Math.max(relativeLuminance(foreground), relativeLuminance(background));
+  const darker = Math.min(relativeLuminance(foreground), relativeLuminance(background));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 describe("LifeOS visual identity", () => {
   it("uses the violet index-card palette", () => {
     expect(css).toContain("--bg: #eceaf7;");
@@ -55,6 +80,30 @@ describe("LifeOS visual identity", () => {
     expect(css).toContain(".confirm-backdrop {\n  position: fixed;");
     expect(css).toContain("overscroll-behavior: contain;");
     expect(css).toContain(".confirm--modal {\n  width: min(460px, 100%);");
+  });
+
+  it("keeps secondary text at 4.5:1 or better on every light surface", () => {
+    const surfaces = [
+      cssToken("--surface"),
+      cssToken("--surface-muted"),
+      cssToken("--bg"),
+      cssToken("--accent-soft"),
+    ];
+    for (const ink of ["--ink", "--ink-muted", "--ink-faint"]) {
+      for (const surface of surfaces) {
+        expect(
+          contrastRatio(cssToken(ink), surface),
+          `${ink} on ${surface}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("uses a readable sidebar footer version and branch", () => {
+    expect(css).toMatch(
+      /\.sidebar__version \{\n  color: rgba\(244, 241, 255, 0\.66\);\n\}/,
+    );
+    expect(css).toContain(".sidebar__branch {\n  color: rgba(244, 241, 255, 0.74);");
   });
 });
 

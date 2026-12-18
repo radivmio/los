@@ -5,7 +5,7 @@
   --surface-muted: #f1eefb;
   --ink: #191333;
   --ink-muted: #58507a;
-  --ink-faint: #8a83a8;
+  --ink-faint: #665e7c;
   --line: #d9d4f0;
   --line-strong: #191333;
   --accent: #5b3df5;
@@ -305,7 +305,7 @@ ul {
 .sidebar__version {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: rgba(233, 231, 225, 0.34);
+  color: rgba(244, 241, 255, 0.66);
 }
 
 .app-main {
@@ -2972,7 +2972,7 @@ ul {
 }
 
 .sidebar__version {
-  color: rgba(244, 241, 255, 0.5);
+  color: rgba(244, 241, 255, 0.66);
 }
 
 /* Page headers + display type */
