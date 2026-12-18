@@ -108,8 +108,8 @@ due dates.
   border and a small **Delegated** badge.
 - Clicking a day opens an agenda panel with the full list: title, source badge, Done chip
   for completed tasks, tags, time needed, energy needed, and a link back to Tasks. Delegated
-  project tasks show a **Delegated** chip, the project name, and an **Open project** link
-  to `/projects/:id` instead.
+  project tasks always show an **Open** or **Done** status chip, a combined
+  **Delegated · project** chip, and an **Open project** link to `/projects/:id` instead.
 - Calendar entries are built from a source-agnostic `CalendarEntry` shape
   (`src/lib/domain/calendar.ts`): `taskEntries` maps inbox tasks and
   `projectTaskCalendarEntries` maps delegated project tasks, so the grid, counts, and day

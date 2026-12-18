@@ -294,7 +294,7 @@ describe("CalendarClient", () => {
       selector: ".calendar-entry",
     });
     expect(delegatedEntry).toHaveClass("calendar-entry--delegated");
-    expect(delegatedEntry).toHaveAttribute("title", "Delegated · Kitchen remodel");
+    expect(delegatedEntry).toHaveAttribute("title", "Delegated · Kitchen remodel · Open");
     expect(delegatedEntry.querySelector(".calendar-entry__badge")).toHaveTextContent("Delegated");
     const inboxEntry = within(day).getByText("Call the bank", {
       selector: ".calendar-entry",
@@ -352,7 +352,12 @@ describe("CalendarClient", () => {
     expect(items[1]).toHaveClass("calendar-agenda__item--high");
     const delegatedChip = items[1].querySelector(".role-chip--delegated");
     expect(delegatedChip).not.toBeNull();
-    expect(delegatedChip).toHaveTextContent("Delegated");
+    expect(delegatedChip).toHaveTextContent("Delegated · Kitchen remodel");
+    const openStatus = items[1].querySelector(".status-chip--open");
+    expect(openStatus).not.toBeNull();
+    expect(openStatus).toHaveTextContent("Open");
+    expect(items[1]).not.toHaveClass("calendar-agenda__item--done");
+    expect(items[1].querySelector(".status-chip--visible")).toBeNull();
     expect(
       within(items[1]).getByRole("link", { name: "Open project" }),
     ).toHaveAttribute("href", "/projects/proj1");
@@ -394,11 +399,17 @@ describe("CalendarClient", () => {
     const item = within(agenda).getByRole("listitem");
     expect(item).toHaveTextContent("Draft the brief");
     expect(item).toHaveTextContent("Done");
-    expect(item).toHaveTextContent("Delegated");
+    expect(item).toHaveTextContent("Delegated · Kitchen remodel");
+    const doneStatus = item.querySelector(".status-chip--visible");
+    expect(doneStatus).not.toBeNull();
+    expect(doneStatus).toHaveTextContent("Done");
+    expect(item.querySelector(".status-chip--open")).toBeNull();
+    expect(item.querySelectorAll(".calendar-agenda__chips .status-chip")).toHaveLength(1);
     expect(item).toHaveClass("calendar-agenda__item--done");
     expect(item.querySelector(".calendar-agenda__title")).toHaveClass(
       "calendar-agenda__title--done",
     );
+    expect(entry).toHaveAttribute("title", "Delegated · Kitchen remodel · Done");
     expect(
       within(item).getByRole("link", { name: "Open project" }),
     ).toHaveAttribute("href", "/projects/proj1");

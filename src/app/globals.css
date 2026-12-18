@@ -4004,10 +4004,12 @@ ul {
 }
 
 .calendar-agenda .role-chip--delegated {
+  max-width: 100%;
   border-color: var(--accent-strong);
   background: var(--accent-soft);
   color: var(--accent-strong);
   font-weight: 680;
+  overflow-wrap: anywhere;
 }
 
 .calendar-agenda {
@@ -4058,6 +4060,12 @@ ul {
   background: #ece9f7;
   border-color: var(--ink);
   color: #463e6b;
+}
+
+.status-chip--open {
+  background: #fff4d8;
+  border-color: var(--ink);
+  color: #5b4200;
 }
 
 /* Loading skeletons */
