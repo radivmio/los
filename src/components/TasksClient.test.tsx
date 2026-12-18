@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Person } from "@/lib/domain/person";
-import type { Project } from "@/lib/domain/project";
+import type { Project, ProjectTask } from "@/lib/domain/project";
 import type { Task } from "@/lib/domain/task";
 import { TasksClient } from "./TasksClient";
 
@@ -76,6 +76,24 @@ function makeProject(overrides: Partial<Project> = {}): Project {
   };
 }
 
+function makeProjectTask(overrides: Partial<ProjectTask> = {}): ProjectTask {
+  return {
+    id: "pt1",
+    title: "Draft plan",
+    tags: ["launch", "content"],
+    timeMinutes: 45,
+    energy: "high",
+    dueDate: "2026-12-20",
+    status: "open",
+    completedAt: null,
+    roleId: "r1",
+    assigneeId: "person1",
+    createdAt: "2026-12-17T09:00:00.000Z",
+    updatedAt: "2026-12-17T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
 async function fillTaskForm(
   user: ReturnType<typeof userEvent.setup>,
   overrides: {
@@ -102,7 +120,7 @@ describe("TasksClient", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Inbox" })).toBeInTheDocument();
     expect(screen.getByText("No tasks yet")).toBeInTheDocument();
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-    const summary = screen.getByLabelText("Inbox summary");
+    const summary = screen.getByLabelText("Tasks summary");
     expect(summary).toHaveTextContent(/0\s*tasks/i);
     expect(summary).toHaveTextContent(/0m/i);
     expect(summary).toHaveTextContent(/0\s*tags/i);
@@ -127,7 +145,7 @@ describe("TasksClient", () => {
     });
     render(<TasksClient initialTasks={[later, sooner]} />);
 
-    const list = screen.getByRole("list", { name: "Inbox tasks" });
+    const list = screen.getByRole("list", { name: "Tasks" });
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("Call the bank");
@@ -140,7 +158,7 @@ describe("TasksClient", () => {
     expect(items[1]).toHaveTextContent("30m");
     expect(items[1]).toHaveTextContent("Low");
 
-    const summary = screen.getByLabelText("Inbox summary");
+    const summary = screen.getByLabelText("Tasks summary");
     expect(summary).toHaveTextContent(/2\s*tasks/i);
     expect(summary).toHaveTextContent(/2h/i);
     expect(summary).toHaveTextContent(/3\s*tags/i);
@@ -224,7 +242,7 @@ describe("TasksClient", () => {
     expect(screen.getByLabelText("Energy needed")).toHaveValue("");
     expect(screen.getByLabelText("Due date")).toHaveValue("");
 
-    const list = screen.getByRole("list", { name: "Inbox tasks" });
+    const list = screen.getByRole("list", { name: "Tasks" });
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("Call the bank");
@@ -233,6 +251,7 @@ describe("TasksClient", () => {
     expect(items[0]).toHaveTextContent("20 Dec 2026");
     expect(items[0]).toHaveTextContent("45m");
     expect(items[0]).toHaveTextContent("Medium");
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("shows server field errors and keeps the typed values", async () => {
@@ -260,6 +279,7 @@ describe("TasksClient", () => {
     expect(screen.getByLabelText("Title")).toHaveValue("Call the bank");
     expect(screen.getByLabelText("Time needed (min)")).toHaveValue(45);
     expect(screen.getByText("No tasks yet")).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("shows a form alert when the API fails without field errors", async () => {
@@ -278,6 +298,7 @@ describe("TasksClient", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Something went wrong on our side.",
     );
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("removes a task from the inbox", async () => {
@@ -299,6 +320,7 @@ describe("TasksClient", () => {
     expect(init.method).toBe("DELETE");
     expect(screen.queryByText("Call the bank")).not.toBeInTheDocument();
     expect(screen.getByText("No tasks yet")).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the task and reports the error when removal fails", async () => {
@@ -322,6 +344,7 @@ describe("TasksClient", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Task not found.");
     expect(screen.getByText("Call the bank")).toBeInTheDocument();
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("marks a task done, shows the done state, and reopens it", async () => {
@@ -351,7 +374,7 @@ describe("TasksClient", () => {
       status: "done",
     });
 
-    const list = screen.getByRole("list", { name: "Inbox tasks" });
+    const list = screen.getByRole("list", { name: "Tasks" });
     const item = within(list).getByRole("listitem");
     expect(item).toHaveClass("task-card--done");
     expect(item).toHaveTextContent("Done");
@@ -365,6 +388,7 @@ describe("TasksClient", () => {
     const [, reopenInit] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(JSON.parse(String(reopenInit.body))).toMatchObject({ status: "open" });
     expect(within(list).getByRole("listitem")).not.toHaveClass("task-card--done");
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
   it("filters tasks by status with counts", async () => {
@@ -378,7 +402,7 @@ describe("TasksClient", () => {
     });
     render(<TasksClient initialTasks={[open, done]} />);
 
-    const filters = screen.getByRole("group", { name: "Filter tasks by status" });
+    const filters = screen.getByRole("group", { name: "Filter tasks" });
     expect(within(filters).getByRole("button", { name: /All/ })).toHaveTextContent("2");
     expect(within(filters).getByRole("button", { name: /Open/ })).toHaveTextContent("1");
     expect(within(filters).getByRole("button", { name: /Done/ })).toHaveTextContent("1");
@@ -416,6 +440,7 @@ describe("TasksClient", () => {
       "aria-pressed",
       "false",
     );
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   async function openDelegate(
@@ -509,7 +534,7 @@ describe("TasksClient", () => {
       assigneeId: "person1",
       fromTaskId: "t1",
     });
-    expect(screen.queryByRole("list", { name: "Inbox tasks" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Tasks" })).not.toBeInTheDocument();
     expect(screen.getByText("No tasks yet")).toBeInTheDocument();
     expect(refresh).toHaveBeenCalledTimes(1);
   });
@@ -694,5 +719,180 @@ describe("TasksClient", () => {
     expect(dialog).toBeInTheDocument();
     expect(form.getByLabelText("Maya Okafor")).toBeChecked();
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("lists delegated project tasks read-only with project links, assignees, and combined totals", async () => {
+    const user = userEvent.setup();
+    const project = makeProject({
+      roles: [
+        {
+          id: "r1",
+          title: "Lead",
+          notes: "Runs the plan",
+          personId: "person1",
+          personIds: ["person1"],
+        },
+        {
+          id: "r2",
+          title: "Engineer",
+          notes: "Builds it",
+          personId: "person2",
+          personIds: ["person2"],
+        },
+      ],
+      tasks: [
+        makeProjectTask({
+          id: "pt1",
+          title: "Draft plan",
+          tags: ["launch"],
+          timeMinutes: 45,
+          energy: "high",
+          dueDate: "2026-12-20",
+          roleId: "r1",
+          assigneeId: "person1",
+        }),
+        makeProjectTask({
+          id: "pt2",
+          title: "Ship build",
+          tags: ["launch", "release"],
+          timeMinutes: 60,
+          energy: "medium",
+          dueDate: "2026-12-22",
+          status: "done",
+          completedAt: "2026-12-18T10:00:00.000Z",
+          roleId: "r2",
+          assigneeId: "person2",
+        }),
+      ],
+    });
+    const inbox = makeTask({
+      id: "t1",
+      title: "Call the bank",
+      tags: ["admin"],
+      timeMinutes: 30,
+      dueDate: "2026-12-19",
+    });
+    render(<TasksClient initialTasks={[inbox]} projects={[project]} people={people} />);
+
+    const summary = screen.getByLabelText("Tasks summary");
+    expect(summary).toHaveTextContent(/3\s*tasks/i);
+    expect(summary).toHaveTextContent(/2h 15m/i);
+    expect(summary).toHaveTextContent(/3\s*tags/i);
+
+    const filters = screen.getByRole("group", { name: "Filter tasks" });
+    expect(within(filters).getByRole("button", { name: /All/ })).toHaveTextContent("3");
+    expect(within(filters).getByRole("button", { name: /Open/ })).toHaveTextContent("2");
+    expect(within(filters).getByRole("button", { name: /Done/ })).toHaveTextContent("1");
+    expect(within(filters).getByRole("button", { name: /Delegated/ })).toHaveTextContent("2");
+
+    const list = screen.getByRole("list", { name: "Tasks" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent("Call the bank");
+
+    const draft = items[1];
+    expect(draft).toHaveTextContent("Draft plan");
+    expect(within(draft).getByRole("link", { name: "Website relaunch" })).toHaveAttribute(
+      "href",
+      "/projects/p1",
+    );
+    expect(draft).not.toHaveClass("task-card--done");
+    expect(within(draft).getByText("Maya Okafor")).toBeInTheDocument();
+    expect(within(draft).getByText("Lead")).toBeInTheDocument();
+    expect(within(draft).queryByRole("button")).not.toBeInTheDocument();
+
+    const shipped = items[2];
+    expect(shipped).toHaveTextContent("Ship build");
+    expect(shipped).toHaveClass("task-card--done");
+    expect(within(shipped).getByText("Done")).toBeInTheDocument();
+    expect(within(shipped).getByText("Noah Silva")).toBeInTheDocument();
+    expect(within(shipped).getByText("Engineer")).toBeInTheDocument();
+    expect(within(shipped).queryByRole("button")).not.toBeInTheDocument();
+
+    await user.click(within(filters).getByRole("button", { name: /Open/ }));
+    expect(
+      within(screen.getByRole("list", { name: "Tasks" })).getAllByRole("listitem"),
+    ).toHaveLength(2);
+    expect(screen.getByText("Call the bank")).toBeInTheDocument();
+    expect(screen.getByText("Draft plan")).toBeInTheDocument();
+    expect(screen.queryByText("Ship build")).not.toBeInTheDocument();
+
+    await user.click(within(filters).getByRole("button", { name: /Done/ }));
+    expect(screen.queryByText("Call the bank")).not.toBeInTheDocument();
+    expect(screen.getByText("Ship build")).toBeInTheDocument();
+
+    await user.click(within(filters).getByRole("button", { name: /Delegated/ }));
+    const delegatedItems = within(
+      screen.getByRole("list", { name: "Tasks" }),
+    ).getAllByRole("listitem");
+    expect(delegatedItems).toHaveLength(2);
+    expect(screen.queryByText("Call the bank")).not.toBeInTheDocument();
+    expect(screen.getByText("Draft plan")).toBeInTheDocument();
+    expect(screen.getByText("Ship build")).toBeInTheDocument();
+  });
+
+  it("searches delegated project tasks by title, tag, or project name", async () => {
+    const user = userEvent.setup();
+    const project = makeProject({
+      tasks: [
+        makeProjectTask({
+          id: "pt1",
+          title: "Draft plan",
+          tags: ["launch"],
+          roleId: "r1",
+          assigneeId: "person1",
+        }),
+      ],
+    });
+    render(
+      <TasksClient
+        initialTasks={[makeTask({ id: "t1", title: "Call the bank", tags: ["admin"] })]}
+        projects={[project]}
+        people={people}
+      />,
+    );
+
+    const search = screen.getByRole("searchbox", { name: "Search tasks" });
+    await user.type(search, "draft");
+    expect(screen.getByText("Draft plan")).toBeInTheDocument();
+    expect(screen.queryByText("Call the bank")).not.toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, "launch");
+    expect(screen.getByText("Draft plan")).toBeInTheDocument();
+    expect(screen.queryByText("Call the bank")).not.toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, "website");
+    expect(screen.getByText("Draft plan")).toBeInTheDocument();
+    expect(screen.queryByText("Call the bank")).not.toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, "nothing matches");
+    expect(screen.getByText("No matches for “nothing matches”")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByText("Call the bank")).toBeInTheDocument();
+    expect(screen.getByText("Draft plan")).toBeInTheDocument();
+  });
+
+  it("shows the empty delegated state and returns to all tasks", async () => {
+    const user = userEvent.setup();
+    render(
+      <TasksClient
+        initialTasks={[makeTask()]}
+        projects={[makeProject()]}
+        people={people}
+      />,
+    );
+
+    const filters = screen.getByRole("group", { name: "Filter tasks" });
+    expect(within(filters).getByRole("button", { name: /Delegated/ })).toHaveTextContent("0");
+    await user.click(within(filters).getByRole("button", { name: /Delegated/ }));
+
+    expect(screen.getByText("No delegated tasks yet")).toBeInTheDocument();
+    expect(screen.getByText(/Open a project and add a task/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show all tasks" }));
+    expect(screen.getByText("Call the bank")).toBeInTheDocument();
   });
 });

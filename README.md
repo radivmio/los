@@ -12,6 +12,8 @@ by Firebase Firestore.
 - **Today's tasks** — tasks due on the current date, open ones first, with done styling.
 - **This week** — the current Sunday-first 7-day calendar with today highlighted and up
   to three task entries per day (plus a `+N more` hint).
+- **Projects** - up to four projects sorted active first, then soonest due date, using
+  the same shared project cards as `/projects`, with an empty state and a link to the rest.
 - Header stats summarize total visits, open tasks due today, and calendar entries this week.
 
 `/shortcuts` manages the shortcut list: add a site with a **title**, **URL**, and optional
@@ -57,18 +59,23 @@ A lightweight inbox for capturing tasks before sorting them. Every task requires
 - **Due date** — a real calendar date in `YYYY-MM-DD` form
 
 Tasks are sorted by soonest due date (then oldest created first), can be searched by title
-or tag, and removed once handled.
+or tag, and removed once handled. The task list also includes every project task as a
+read-only card with a link back to its project (`/projects/:id`), its project name, and
+each assignment's person and role; project tasks never show inbox actions.
 
 Tasks also carry a **status**: `open` or `done`. Each task card has a checkbox to mark it
 done or reopen it; done tasks are styled with a struck-through title and a Done chip, and
-the `completedAt` timestamp is set on open → done and cleared on done → open. Status filter
-tabs (**All / Open / Done**) show counts and combine with the search box. Tasks created
-before status existed are treated as `open`.
+the `completedAt` timestamp is set on open -> done and cleared on done -> open. Status
+filter tabs (**All / Open / Done / Delegated**) show counts and combine with the search box.
+**All / Open / Done** cover both inbox and delegated tasks, **Delegated** shows only project
+tasks, and the summary counts, time total, and distinct tags include both sources. Tasks
+created before status existed are treated as `open`.
 
 Each inbox task card has **Delegate** and **Remove** actions (no inline edit form). Delegate
 opens a dialog where you choose a project and one or more people; each selected person is
 bound to the role they hold on that project (or left without a role), then the task moves
-onto the project and leaves the inbox.
+onto the project and leaves the inbox. Successful task mutations refresh the route cache so
+delegated project tasks appear without a manual reload.
 
 ## Feature 4 — Settings (Reorder / Hide Features)
 
@@ -119,6 +126,8 @@ Notes are sorted newest-created first (with body/id tie-breakers), can be search
 text or tag, edited inline (body and tags), and removed. The header summary shows the note
 count and distinct tag count, and each note gets a deterministic pastel tone and update date.
 Sticky notes can be archived from Settings and restored like every other feature.
+Creating, updating, and removing a note calls `router.refresh()` so the cached `/notes`
+route reloads fresh Firestore data after navigating away and returning.
 
 ## Feature 7 — Projects (Roles, People, Tasks & Calendar)
 
@@ -129,7 +138,8 @@ date.
 - **Project** — name (up to 100 chars), optional description (up to 1000), status (`active`,
   `paused`, or `completed`), start date, and due date (on or after the start date). The
   project list sorts active first, then soonest due date, then name, and shows role count,
-  distinct people count, done/total tasks, and a progress bar.
+  distinct people count, done/total tasks, and a progress bar. The Home dashboard reuses
+  the same project cards in a Projects panel capped at four projects.
 - **Roles** — titled seats on the project with optional notes and any number of assigned
   people (`personIds`; legacy `personId` mirrors the first holder). Titles are unique per
   project (case-insensitive). Removing a role clears any matching `roleId` on task
@@ -137,9 +147,9 @@ date.
 - **Project tasks** — title, tags, time needed, energy needed, due date, status
   (`open`/`done`), and one or more person/role assignments. The primary assignment lives in
   `roleId`/`assigneeId`; additional people are stored in `extraAssignments`. The panel
-  filters by status, shows every assignee with their role chip, lets the primary
-  role/assignee be changed inline, sets/clears `completedAt` on done/open, and confirms
-  removals. Inbox tasks are moved onto a project with the **Delegate** dialog:
+  filters by status, shows every assignee with their read-only role chip, rebinds an
+  assignment to the first role the new person holds when the person changes, sets/clears
+  `completedAt` on done/open, and confirms removals. Inbox tasks are moved onto a project with the **Delegate** dialog:
   `POST /api/projects/:id/tasks` accepts `fromTaskId`, keeps the task's id and `createdAt`,
   removes it from Inbox in the same move, and accepts either legacy `roleId`/`assigneeId`
   (+ optional `extraAssignments`) or an `assignees` list that normalizes the first entry to
@@ -148,9 +158,10 @@ date.
   people can hold the same role. Each role card lists everyone assigned to it once with
   their People role and marks people no longer in People; the panel meta counts distinct
   assigned people. The Delegate dialog shows every role a person holds and binds each
-  delegated assignment to the first held role. In the task panel, picking a role fills its
-  first holder when the assignee is empty, and adding a person selects the first role they
-  hold.
+  delegated assignment to the first held role. In the task panel, adding a person selects
+  the first role they hold and changing the person rebinds to the first role the new person
+  holds; role badges on task cards are read-only. The Tasks page lists all project tasks
+  under the **Delegated** filter as read-only cards.
 - **Project calendar** — reuses the shared calendar grid/agenda domain helpers and shows
   the project's tasks on their due dates with day selection and month navigation; the
   day agenda lists all role titles and assignees on each task.
@@ -168,16 +179,17 @@ npm run dev
 
 Open http://localhost:3000.
 
-- `/` — Home dashboard: top-used shortcuts, tasks due today, and this week's calendar.
+- `/` - Home dashboard: top-used shortcuts, projects, tasks due today, and this week's
+  calendar.
 - `/shortcuts` — Shortcuts manager: list sorted by visits; add, search, open, and remove links.
 - `/people` — roster: add a person (name + role), search/filter, see evaluation summaries.
 - `/people/[id]` — edit or remove a person, score the 10 metrics (1–5), record best skill
   and notes, and watch the live preview of the suggested role. Once all 10 metrics are
   scored, every change saves automatically after a short pause (no Save button); the
   evaluation can still be cleared.
-- `/tasks` — task inbox: capture a task with title, tags, time needed, energy needed, and
-  due date; delegate it to a project with one or more people, mark tasks done/open, filter
-  by status, search, and remove tasks.
+- `/tasks` - task inbox and delegated project tasks: capture a task with title, tags, time
+  needed, energy needed, and due date; delegate it to a project with one or more people,
+  mark inbox tasks done/open, filter by status or **Delegated**, search, and remove tasks.
 - `/notes` — sticky notes board: add, search, edit inline, and remove notes with the same
   tag rules as tasks; notes are sorted newest first.
 - `/projects` — projects list: start a project and search your projects.
@@ -194,6 +206,8 @@ in the root layout).
 Route navigation is tuned for instant feedback: every route has a `loading.tsx` skeleton,
 sidebar links prefetch their destination, visited routes stay cached client-side for a
 short window (`experimental.staleTimes`), and a short opacity fade plays on each route change.
+Sticky-note and task mutations call `router.refresh()` so the cached route payload is
+refreshed and changes remain visible after navigating away and back.
 
 Visual identity: violet index cards on a lavender desk. Deep-violet catalog-drawer sidebar
 with a marigold active tab, Bricolage Grotesque for display type, Instrument Sans for body,

@@ -11,7 +11,7 @@ service cloud.firestore {
     match /tasks/{taskId} {
       allow read, write: if true;
     }
-    <match /projects/{projectId} {
+    match /projects/{projectId} {
       allow read, write: if true;
     }
     match /notes/{noteId} {

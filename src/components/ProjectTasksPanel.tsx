@@ -724,11 +724,20 @@ export function ProjectTasksPanel({
                                 onChange={(event) => {
                                   const nextPersonId =
                                     event.target.value === "" ? null : event.target.value;
+                                  const nextRole = nextPersonId
+                                    ? project.roles.find((role) =>
+                                        projectRolePersonIds(role).includes(nextPersonId),
+                                      )
+                                    : undefined;
                                   void persistAssignments(
                                     task,
                                     taskAssignments.map((entry, entryIndex) =>
                                       entryIndex === index
-                                        ? { ...entry, personId: nextPersonId }
+                                        ? {
+                                            ...entry,
+                                            personId: nextPersonId,
+                                            roleId: nextRole?.id ?? null,
+                                          }
                                         : entry,
                                     ),
                                     `${task.title} assignments updated.`,
@@ -753,32 +762,12 @@ export function ProjectTasksPanel({
                                     </option>
                                   ))}
                               </select>
-                              <select
-                                className="project-task__role-select"
+                              <span
+                                className={`role-chip project-task__role-badge${assignment.role ? "" : " project-task__role-badge--none"}`}
                                 aria-label={`Role for ${task.title} assignment ${rowNumber}`}
-                                value={assignment.roleId ?? ""}
-                                disabled={busyTaskId !== null || project.roles.length === 0}
-                                onChange={(event) => {
-                                  const nextRoleId =
-                                    event.target.value === "" ? null : event.target.value;
-                                  void persistAssignments(
-                                    task,
-                                    taskAssignments.map((entry, entryIndex) =>
-                                      entryIndex === index
-                                        ? { ...entry, roleId: nextRoleId }
-                                        : entry,
-                                    ),
-                                    `${task.title} assignments updated.`,
-                                  );
-                                }}
                               >
-                                <option value="">No role</option>
-                                {project.roles.map((role) => (
-                                  <option key={role.id} value={role.id}>
-                                    {role.title}
-                                  </option>
-                                ))}
-                              </select>
+                                {assignment.role?.title ?? "No role"}
+                              </span>
                               <button
                                 type="button"
                                 className="project-task__remove-assignment"

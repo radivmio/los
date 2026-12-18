@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { weekDaysForDate } from "@/lib/domain/calendar";
+import type { Project } from "@/lib/domain/project";
 import type { Site } from "@/lib/domain/site";
 import type { Task } from "@/lib/domain/task";
 import { HomeDashboard } from "./HomeDashboard";
@@ -60,11 +61,32 @@ function makeTask(overrides: Partial<Task> = {}): Task {
   };
 }
 
-function renderDashboard(sites: Site[] = [], tasks: Task[] = []) {
+function makeProject(overrides: Partial<Project> = {}): Project {
+  return {
+    id: "p1",
+    name: "Website relaunch",
+    description: "New marketing site",
+    status: "active",
+    startDate: "2026-12-01",
+    dueDate: "2026-12-31",
+    roles: [],
+    tasks: [],
+    createdAt: "2026-12-17T09:00:00.000Z",
+    updatedAt: "2026-12-17T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function renderDashboard(
+  sites: Site[] = [],
+  tasks: Task[] = [],
+  projects: Project[] = [],
+) {
   return render(
     <HomeDashboard
       sites={sites}
       tasks={tasks}
+      projects={projects}
       todayKey={TODAY}
       weekDays={weekDaysForDate(new Date(2026, 11, 18))}
     />,
@@ -257,5 +279,111 @@ describe("HomeDashboard", () => {
 
     expect(within(dayItems[0]).getByText("Free")).toBeInTheDocument();
     expect(within(dayItems[0]).queryByText("Today")).not.toBeInTheDocument();
+  });
+
+  it("shows an empty projects panel with links to Projects", () => {
+    renderDashboard();
+
+    const projectsPanel = screen
+      .getByRole("heading", { level: 2, name: "Projects" })
+      .closest("section")!;
+    expect(within(projectsPanel).getByText("No projects yet")).toBeInTheDocument();
+    expect(within(projectsPanel).getByRole("link", { name: "Open projects" })).toHaveAttribute(
+      "href",
+      "/projects",
+    );
+    expect(within(projectsPanel).getByRole("link", { name: "Add a project" })).toHaveAttribute(
+      "href",
+      "/projects",
+    );
+  });
+
+  it("lists projects sorted by status and due date, capped at four", () => {
+    const project = (overrides: Partial<Project>) =>
+      makeProject({
+        roles: [
+          {
+            id: "r1",
+            title: "Lead",
+            notes: "",
+            personId: "person1",
+            personIds: ["person1"],
+          },
+        ],
+        ...overrides,
+      });
+    const projects = [
+      project({ id: "p1", name: "Completed one", status: "completed" }),
+      project({ id: "p2", name: "Paused one", status: "paused", dueDate: "2026-12-01" }),
+      project({
+        id: "p3",
+        name: "Latest active",
+        status: "active",
+        dueDate: "2026-12-31",
+        tasks: [
+          {
+            id: "t1",
+            title: "Draft plan",
+            tags: ["launch"],
+            timeMinutes: 45,
+            energy: "high",
+            dueDate: "2026-12-20",
+            status: "done",
+            completedAt: "2026-12-18T10:00:00.000Z",
+            roleId: "r1",
+            assigneeId: "person1",
+            createdAt: "2026-12-17T09:00:00.000Z",
+            updatedAt: "2026-12-17T09:00:00.000Z",
+          },
+          {
+            id: "t2",
+            title: "Ship it",
+            tags: ["launch"],
+            timeMinutes: 30,
+            energy: "medium",
+            dueDate: "2026-12-21",
+            status: "open",
+            completedAt: null,
+            roleId: null,
+            assigneeId: null,
+            createdAt: "2026-12-17T09:00:00.000Z",
+            updatedAt: "2026-12-17T09:00:00.000Z",
+          },
+        ],
+      }),
+      project({ id: "p4", name: "Later active", status: "active", dueDate: "2026-12-20" }),
+      project({ id: "p5", name: "Earliest active", status: "active", dueDate: "2026-12-10" }),
+    ];
+    renderDashboard([], [], projects);
+
+    const projectsPanel = screen
+      .getByRole("heading", { level: 2, name: "Projects" })
+      .closest("section")!;
+    expect(
+      within(projectsPanel).getByRole("link", { name: "Open projects" }),
+    ).toHaveAttribute("href", "/projects");
+
+    const list = within(projectsPanel).getByRole("list", { name: "Projects on Home" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(4);
+    expect(items.map((item) => within(item).getByRole("heading").textContent)).toEqual([
+      "Earliest active",
+      "Later active",
+      "Latest active",
+      "Paused one",
+    ]);
+    expect(within(list).queryByText("Completed one")).not.toBeInTheDocument();
+
+    const activeCard = items[2];
+    expect(within(activeCard).getByRole("link")).toHaveAttribute("href", "/projects/p3");
+    expect(within(activeCard).getByRole("progressbar", { name: "Latest active task progress" }))
+      .toHaveAttribute("aria-valuenow", "50");
+    expect(activeCard).toHaveTextContent("1/2");
+    expect(activeCard).toHaveTextContent("1 open task");
+    expect(activeCard).toHaveTextContent("Active");
+    expect(activeCard).toHaveTextContent("1 Dec 2026");
+    expect(activeCard).toHaveTextContent("31 Dec 2026");
+
+    expect(within(projectsPanel).getByText(/Showing 4 of 5 projects/)).toBeInTheDocument();
   });
 });

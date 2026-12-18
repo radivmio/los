@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { HOME_TOP_SHORTCUTS_LIMIT, tasksDueOn, topVisitedSites } from "./home";
+import {
+  HOME_PROJECTS_LIMIT,
+  HOME_TOP_SHORTCUTS_LIMIT,
+  homeProjects,
+  tasksDueOn,
+  topVisitedSites,
+} from "./home";
+import type { Project } from "./project";
 import type { Site } from "./site";
 import type { Task } from "./task";
 
@@ -118,5 +125,47 @@ describe("tasksDueOn", () => {
       "t3",
       "t1",
     ]);
+  });
+});
+
+function makeProject(overrides: Partial<Project> = {}): Project {
+  return {
+    id: "p1",
+    name: "Website relaunch",
+    description: "",
+    status: "active",
+    startDate: "2026-12-01",
+    dueDate: "2026-12-31",
+    roles: [],
+    tasks: [],
+    createdAt: "2026-12-17T09:00:00.000Z",
+    updatedAt: "2026-12-17T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("homeProjects", () => {
+  it("sorts active first, then due date, and caps at the homepage limit", () => {
+    const projects = [
+      makeProject({ id: "p1", name: "Completed", status: "completed", dueDate: "2026-12-01" }),
+      makeProject({ id: "p2", name: "Paused", status: "paused", dueDate: "2026-12-02" }),
+      makeProject({ id: "p3", name: "Active later", dueDate: "2026-12-20" }),
+      makeProject({ id: "p4", name: "Active sooner", dueDate: "2026-12-10" }),
+      makeProject({ id: "p5", name: "Active soonest", dueDate: "2026-12-05" }),
+      makeProject({ id: "p6", name: "Active latest", dueDate: "2026-12-30" }),
+    ];
+    const originalOrder = projects.map((project) => project.id);
+
+    const result = homeProjects(projects);
+    expect(result).toHaveLength(HOME_PROJECTS_LIMIT);
+    expect(result.map((project) => project.id)).toEqual(["p5", "p4", "p3", "p6"]);
+    expect(projects.map((project) => project.id)).toEqual(originalOrder);
+  });
+
+  it("returns an empty list for non-positive limits", () => {
+    const projects = [makeProject()];
+    expect(homeProjects(projects, 0)).toEqual([]);
+    expect(homeProjects(projects, -2)).toEqual([]);
+    expect(homeProjects(projects, 1.5)).toEqual([]);
   });
 });

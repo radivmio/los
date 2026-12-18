@@ -55,6 +55,14 @@ const people: Person[] = [
     updatedAt: "2026-12-01T09:00:00.000Z",
     evaluation: null,
   },
+  {
+    id: "person3",
+    name: "Zoe Park",
+    role: "Researcher",
+    createdAt: "2026-12-01T09:00:00.000Z",
+    updatedAt: "2026-12-01T09:00:00.000Z",
+    evaluation: null,
+  },
 ];
 
 function makeProject(overrides: Partial<Project> = {}): Project {
@@ -590,7 +598,7 @@ describe("ProjectDetail", () => {
     expect(agenda).toHaveTextContent("Maya Okafor, Noah Silva");
   });
 
-  it("adds, edits, and removes multiple assignments from a task card", async () => {
+  it("shows read-only assignment roles, adds a person, and rebinds the role when the person changes", async () => {
     const user = userEvent.setup();
     const base = makeProject();
     const projectWithRoles = makeProject({
@@ -602,6 +610,13 @@ describe("ProjectDetail", () => {
           notes: "Builds it",
           personId: "person2",
           personIds: ["person2"],
+        },
+        {
+          id: "r3",
+          title: "Designer",
+          notes: "Shapes it",
+          personId: "person3",
+          personIds: ["person3"],
         },
       ],
     });
@@ -616,36 +631,34 @@ describe("ProjectDetail", () => {
           : task,
       ),
     });
-    const noahWithoutRole = makeProject({
-      ...withNoah,
-      tasks: withNoah.tasks.map((task) =>
-        task.id === "t1"
-          ? { ...task, extraAssignments: [{ personId: "person2", roleId: null }] }
-          : task,
-      ),
-    });
-    const noahOnly = makeProject({
-      ...noahWithoutRole,
-      tasks: noahWithoutRole.tasks.map((task) =>
+    const withZoe = makeProject({
+      ...projectWithRoles,
+      tasks: projectWithRoles.tasks.map((task) =>
         task.id === "t1"
           ? {
               ...task,
-              roleId: null,
-              assigneeId: "person2",
-              extraAssignments: undefined,
+              extraAssignments: [{ personId: "person3", roleId: "r3" }],
             }
           : task,
       ),
     });
-    for (const task of noahOnly.tasks) {
-      if (task.id === "t1") {
-        delete task.extraAssignments;
-      }
-    }
+    const zoeOnly = makeProject({
+      ...projectWithRoles,
+      tasks: projectWithRoles.tasks.map((task) =>
+        task.id === "t1"
+          ? {
+              ...task,
+              roleId: "r3",
+              assigneeId: "person3",
+              extraAssignments: [],
+            }
+          : task,
+      ),
+    });
     fetchMock
       .mockResolvedValueOnce(Response.json({ project: withNoah }))
-      .mockResolvedValueOnce(Response.json({ project: noahWithoutRole }))
-      .mockResolvedValueOnce(Response.json({ project: noahOnly }));
+      .mockResolvedValueOnce(Response.json({ project: withZoe }))
+      .mockResolvedValueOnce(Response.json({ project: zoeOnly }));
 
     renderDetail(projectWithRoles);
 
@@ -673,38 +686,50 @@ describe("ProjectDetail", () => {
     expect(screen.getByLabelText("Person for Draft plan assignment 1")).toHaveValue(
       "person1",
     );
-    expect(screen.getByLabelText("Role for Draft plan assignment 1")).toHaveValue("r1");
+    const firstRole = screen.getByLabelText("Role for Draft plan assignment 1");
+    expect(firstRole.tagName).toBe("SPAN");
+    expect(firstRole).toHaveTextContent("Lead");
     expect(screen.getByLabelText("Person for Draft plan assignment 2")).toHaveValue(
       "person2",
     );
     const secondRole = screen.getByLabelText("Role for Draft plan assignment 2");
-    expect(secondRole).toHaveValue("r2");
+    expect(secondRole.tagName).toBe("SPAN");
+    expect(secondRole).toHaveTextContent("Engineer");
+    expect(within(peopleList).queryByRole("combobox", { name: /Role for/ })).not.toBeInTheDocument();
     expect(
-      within(addPerson).getByRole("option", { name: "Everyone assigned" }),
+      within(addPerson).getByRole("option", { name: "Zoe Park" }),
     ).toBeInTheDocument();
 
-    await user.selectOptions(secondRole, "");
+    await user.selectOptions(
+      screen.getByLabelText("Person for Draft plan assignment 2"),
+      "person3",
+    );
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    const [, roleInit] = fetchMock.mock.calls[1] as [string, RequestInit];
-    expect(JSON.parse(String(roleInit.body))).toMatchObject({
+    const [, personInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(JSON.parse(String(personInit.body))).toMatchObject({
       roleId: "r1",
       assigneeId: "person1",
-      extraAssignments: [{ personId: "person2", roleId: null }],
+      extraAssignments: [{ personId: "person3", roleId: "r3" }],
     });
+    expect(
+      await screen.findByLabelText("Role for Draft plan assignment 2"),
+    ).toHaveTextContent("Designer");
 
     await user.click(screen.getByRole("button", { name: "Remove Maya Okafor from Draft plan" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     const [, removeInit] = fetchMock.mock.calls[2] as [string, RequestInit];
     expect(JSON.parse(String(removeInit.body))).toMatchObject({
-      roleId: null,
-      assigneeId: "person2",
+      roleId: "r3",
+      assigneeId: "person3",
       extraAssignments: [],
     });
     expect(await screen.findByText("Draft plan assignments updated.")).toBeInTheDocument();
     expect(screen.getByLabelText("Person for Draft plan assignment 1")).toHaveValue(
-      "person2",
+      "person3",
     );
-    expect(screen.getByLabelText("Role for Draft plan assignment 1")).toHaveValue("");
+    const remainingRole = screen.getByLabelText("Role for Draft plan assignment 1");
+    expect(remainingRole.tagName).toBe("SPAN");
+    expect(remainingRole).toHaveTextContent("Designer");
   });
 
   it("toggles a task done, removes a task, and handles calendar entries", async () => {

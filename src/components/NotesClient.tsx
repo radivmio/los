@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ApiError,
@@ -33,6 +34,7 @@ function previewOf(body: string): string {
 }
 
 export function NotesClient({ initialNotes }: NotesClientProps) {
+  const router = useRouter();
   const [notes, setNotes] = useState<StickyNote[]>(() => sortNotes(initialNotes));
   const [body, setBody] = useState("");
   const [tagsInput, setTagsInput] = useState("");
@@ -125,6 +127,7 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
       setFieldErrors({});
       setStatusMessage("Note added to the board.");
       bodyInputRef.current?.focus();
+      router.refresh();
     } catch (error) {
       if (error instanceof ApiError) {
         setFieldErrors(error.fields);
@@ -185,6 +188,7 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
       );
       cancelEdit();
       setStatusMessage("Note updated.");
+      router.refresh();
     } catch (error) {
       if (error instanceof ApiError) {
         setEditErrors(error.fields);
@@ -213,6 +217,7 @@ export function NotesClient({ initialNotes }: NotesClientProps) {
         cancelEdit();
       }
       setStatusMessage("Note removed from the board.");
+      router.refresh();
       return true;
     } catch (error) {
       setRemoveError(

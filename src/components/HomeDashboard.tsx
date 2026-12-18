@@ -9,17 +9,21 @@ import {
 } from "@/lib/domain/calendar";
 import {
   HOME_TOP_SHORTCUTS_LIMIT,
+  homeProjects,
   tasksDueOn,
   topVisitedSites,
 } from "@/lib/domain/home";
+import type { Project } from "@/lib/domain/project";
 import { siteHostname, type Site } from "@/lib/domain/site";
 import { ENERGY_LABELS, type Task } from "@/lib/domain/task";
 import { formatDuration, getInitials } from "@/lib/format";
+import { ProjectCard } from "./ProjectCard";
 import { TrackedSiteLink } from "./TrackedSiteLink";
 
 interface HomeDashboardProps {
   sites: Site[];
   tasks: Task[];
+  projects: Project[];
   todayKey: string;
   weekDays: CalendarWeekDay[];
 }
@@ -27,10 +31,12 @@ interface HomeDashboardProps {
 export function HomeDashboard({
   sites,
   tasks,
+  projects,
   todayKey,
   weekDays,
 }: HomeDashboardProps) {
   const topSites = topVisitedSites(sites);
+  const visibleProjects = homeProjects(projects);
   const todayTasks = tasksDueOn(tasks, todayKey);
   const entriesByDate = groupEntriesByDate(taskEntries(tasks));
   const weekEntryCount = weekDays.reduce(
@@ -213,6 +219,47 @@ export function HomeDashboard({
           )}
         </section>
       </div>
+
+      <section
+        className="card home-panel home-projects"
+        aria-labelledby="home-projects-heading"
+      >
+        <div className="home-panel__head">
+          <div>
+            <p className="eyebrow">Projects</p>
+            <h2 id="home-projects-heading">Projects</h2>
+          </div>
+          <Link href="/projects" className="home-panel__link">
+            Open projects
+          </Link>
+        </div>
+
+        {projects.length === 0 ? (
+          <div className="home-empty">
+            <p className="empty__title">No projects yet</p>
+            <p className="empty__text">
+              Group work into projects with roles, people, tasks, and a shared calendar.
+            </p>
+            <Link href="/projects" className="btn btn-primary btn-sm">
+              Add a project
+            </Link>
+          </div>
+        ) : (
+          <>
+            <ul className="projects-grid home-projects__grid" aria-label="Projects on Home">
+              {visibleProjects.map((project) => (
+                <ProjectCard key={project.id} project={project} />
+              ))}
+            </ul>
+            {projects.length > visibleProjects.length && (
+              <p className="home-panel__foot">
+                Showing {visibleProjects.length} of {projects.length} projects. Open projects
+                to see the rest.
+              </p>
+            )}
+          </>
+        )}
+      </section>
 
       <section className="card home-panel home-week" aria-labelledby="home-week-heading">
         <div className="home-panel__head">

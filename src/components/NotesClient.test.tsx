@@ -6,9 +6,15 @@ import type { StickyNote } from "@/lib/domain/note";
 import { NotesClient } from "./NotesClient";
 
 const fetchMock = vi.fn();
+const refresh = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh }),
+}));
 
 beforeEach(() => {
   fetchMock.mockReset();
+  refresh.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -104,6 +110,7 @@ describe("NotesClient", () => {
     expect(screen.getByLabelText("Note")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Tags")).toHaveAttribute("aria-invalid", "true");
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("adds a note, normalizes tags like tasks, clears the form, and updates the board", async () => {
@@ -147,6 +154,7 @@ describe("NotesClient", () => {
     expect(items[0]).toHaveTextContent("Plan the trip");
     expect(items[0]).toHaveTextContent("#deep work");
     expect(items[0]).toHaveTextContent("#writing");
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("shows server field errors and keeps the typed values", async () => {
@@ -173,6 +181,7 @@ describe("NotesClient", () => {
     expect(screen.getByLabelText("Note")).toHaveValue("Keep me");
     expect(screen.getByLabelText("Tags")).toHaveValue("home");
     expect(screen.getByText("No notes yet")).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("shows a form alert when the API fails without field errors", async () => {
@@ -192,6 +201,7 @@ describe("NotesClient", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Something went wrong on our side.",
     );
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("edits a note inline and saves the normalized text and tags", async () => {
@@ -230,6 +240,7 @@ describe("NotesClient", () => {
     expect(within(list).getByText("Call the bank before noon")).toBeInTheDocument();
     expect(within(list).getByText("#money")).toBeInTheDocument();
     expect(within(list).getByText("Updated 18 Dec 2026")).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("validates an edit without calling the API and can be cancelled", async () => {
@@ -250,6 +261,7 @@ describe("NotesClient", () => {
     expect(screen.queryByLabelText("Edit note")).not.toBeInTheDocument();
     expect(screen.getByText("Call the bank")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("keeps the edit open and reports the error when saving fails", async () => {
@@ -271,6 +283,7 @@ describe("NotesClient", () => {
       "Something went wrong on our side.",
     );
     expect(screen.getByLabelText("Edit note")).toHaveValue("Changed");
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("removes a note from the board", async () => {
@@ -292,6 +305,7 @@ describe("NotesClient", () => {
     expect(init.method).toBe("DELETE");
     expect(screen.queryByText("Call the bank")).not.toBeInTheDocument();
     expect(screen.getByText("No notes yet")).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the note and reports the error when removal fails", async () => {
@@ -315,5 +329,6 @@ describe("NotesClient", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Note not found.");
     expect(screen.getByText("Call the bank")).toBeInTheDocument();
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

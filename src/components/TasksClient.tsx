@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -10,7 +11,12 @@ import {
 } from "@/lib/client/tasks-api";
 import { ValidationError } from "@/lib/domain/errors";
 import type { Person } from "@/lib/domain/person";
-import type { Project } from "@/lib/domain/project";
+import {
+  projectTaskAssignments,
+  projectTaskEntries,
+  type Project,
+  type ProjectTask,
+} from "@/lib/domain/project";
 import {
   ENERGY_LABELS,
   ENERGY_LEVELS,
@@ -25,6 +31,7 @@ import {
   type TaskStatus,
 } from "@/lib/domain/task";
 import { formatDate, formatDuration } from "@/lib/format";
+import { Avatar } from "./Avatar";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DelegateTaskDialog } from "./DelegateTaskDialog";
 
@@ -34,7 +41,23 @@ interface TasksClientProps {
   people?: Person[];
 }
 
-type StatusFilter = "all" | TaskStatus;
+type StatusFilter = "all" | TaskStatus | "delegated";
+
+interface InboxTaskItem {
+  kind: "inbox";
+  key: string;
+  task: Task;
+}
+
+interface DelegatedTaskItem {
+  kind: "delegated";
+  key: string;
+  projectId: string;
+  projectName: string;
+  task: ProjectTask;
+}
+
+type TaskListItem = InboxTaskItem | DelegatedTaskItem;
 
 function sortTasks(tasks: Task[]): Task[] {
   return [...tasks].sort(compareTasksByDueDate);
@@ -66,34 +89,68 @@ export function TasksClient({
   const [delegatingTask, setDelegatingTask] = useState<Task | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
-  const openCount = tasks.filter((task) => task.status === "open").length;
-  const doneCount = tasks.length - openCount;
-  const totalMinutes = tasks.reduce((sum, task) => sum + task.timeMinutes, 0);
+  const delegatedEntries = useMemo(() => projectTaskEntries(projects), [projects]);
+  const projectsById = useMemo(
+    () => new Map(projects.map((project) => [project.id, project])),
+    [projects],
+  );
+  const peopleById = useMemo(
+    () => new Map(people.map((person) => [person.id, person])),
+    [people],
+  );
+
+  const allItems = useMemo<TaskListItem[]>(() => {
+    const items: TaskListItem[] = [
+      ...tasks.map((task) => ({
+        kind: "inbox" as const,
+        key: `inbox:${task.id}`,
+        task,
+      })),
+      ...delegatedEntries.map((entry) => ({
+        kind: "delegated" as const,
+        key: `delegated:${entry.projectId}:${entry.task.id}`,
+        projectId: entry.projectId,
+        projectName: entry.projectName,
+        task: entry.task,
+      })),
+    ];
+    return items.sort((a, b) => compareTasksByDueDate(a.task, b.task));
+  }, [tasks, delegatedEntries]);
+
+  const openCount = allItems.filter((item) => item.task.status === "open").length;
+  const doneCount = allItems.length - openCount;
+  const delegatedCount = delegatedEntries.length;
+  const totalMinutes = allItems.reduce((sum, item) => sum + item.task.timeMinutes, 0);
   const tagCount = useMemo(() => {
     const tags = new Set<string>();
-    for (const task of tasks) {
-      for (const tag of task.tags) {
+    for (const item of allItems) {
+      for (const tag of item.task.tags) {
         tags.add(tag);
       }
     }
     return tags.size;
-  }, [tasks]);
+  }, [allItems]);
 
-  const filteredTasks = useMemo(() => {
+  const visibleItems = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return tasks.filter((task) => {
-      if (statusFilter !== "all" && task.status !== statusFilter) {
+    return allItems.filter((item) => {
+      if (statusFilter === "delegated") {
+        if (item.kind !== "delegated") {
+          return false;
+        }
+      } else if (statusFilter !== "all" && item.task.status !== statusFilter) {
         return false;
       }
       if (needle.length === 0) {
         return true;
       }
       return (
-        task.title.toLowerCase().includes(needle) ||
-        task.tags.some((tag) => tag.includes(needle))
+        item.task.title.toLowerCase().includes(needle) ||
+        item.task.tags.some((tag) => tag.includes(needle)) ||
+        (item.kind === "delegated" && item.projectName.toLowerCase().includes(needle))
       );
     });
-  }, [tasks, query, statusFilter]);
+  }, [allItems, query, statusFilter]);
 
   function clearFieldError(field: string) {
     setFieldErrors((previous) => {
@@ -145,6 +202,7 @@ export function TasksClient({
       setFieldErrors({});
       setStatusMessage(`${task.title} added to your inbox.`);
       titleInputRef.current?.focus();
+      router.refresh();
     } catch (error) {
       if (error instanceof ApiError) {
         setFieldErrors(error.fields);
@@ -184,6 +242,7 @@ export function TasksClient({
           ? `${task.title} marked done.`
           : `${task.title} marked open.`,
       );
+      router.refresh();
     } catch (error) {
       setRemoveError(
         error instanceof ApiError
@@ -206,6 +265,7 @@ export function TasksClient({
       await deleteTaskRequest(task.id);
       setTasks((previous) => previous.filter((entry) => entry.id !== task.id));
       setStatusMessage(`${task.title} removed from your inbox.`);
+      router.refresh();
       return true;
     } catch (error) {
       setConfirmError(
@@ -238,10 +298,10 @@ export function TasksClient({
             task carries tags, time needed, energy needed, and a due date.
           </p>
         </div>
-        <div className="stat-strip" aria-label="Inbox summary">
+        <div className="stat-strip" aria-label="Tasks summary">
           <div className="stat">
-            <span className="stat__value">{tasks.length}</span>
-            <span className="stat__label">{tasks.length === 1 ? "task" : "tasks"}</span>
+            <span className="stat__value">{allItems.length}</span>
+            <span className="stat__label">{allItems.length === 1 ? "task" : "tasks"}</span>
           </div>
           <div className="stat">
             <span className="stat__value">{formatDuration(totalMinutes)}</span>
@@ -421,10 +481,10 @@ export function TasksClient({
           </form>
         </section>
 
-        <section className="roster" aria-labelledby="inbox-heading">
+        <section className="roster" aria-labelledby="task-list-heading">
           <div className="roster__head">
-            <h2 id="inbox-heading">Inbox</h2>
-            {tasks.length > 0 && (
+            <h2 id="task-list-heading">Task list</h2>
+            {allItems.length > 0 && (
               <div className="search">
                 <label htmlFor="tasks-search" className="sr-only">
                   Search tasks
@@ -434,7 +494,7 @@ export function TasksClient({
                   name="task-search"
                   type="search"
                   autoComplete="off"
-                  placeholder="Search title or tag"
+                  placeholder="Search title, tag, or project"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />
@@ -442,13 +502,14 @@ export function TasksClient({
             )}
           </div>
 
-          {tasks.length > 0 && (
-            <div className="task-filters" role="group" aria-label="Filter tasks by status">
+          {allItems.length > 0 && (
+            <div className="task-filters" role="group" aria-label="Filter tasks">
               {(
                 [
-                  ["all", "All", tasks.length],
+                  ["all", "All", allItems.length],
                   ["open", "Open", openCount],
                   ["done", "Done", doneCount],
+                  ["delegated", "Delegated", delegatedCount],
                 ] as const
               ).map(([value, label, count]) => (
                 <button
@@ -470,7 +531,7 @@ export function TasksClient({
             </p>
           )}
 
-          {tasks.length === 0 ? (
+          {allItems.length === 0 ? (
             <div className="card empty">
               <p className="empty__title">No tasks yet</p>
               <p className="empty__text">
@@ -478,21 +539,25 @@ export function TasksClient({
                 a due date.
               </p>
             </div>
-          ) : filteredTasks.length === 0 ? (
+          ) : visibleItems.length === 0 ? (
             <div className="card empty">
               <p className="empty__title">
                 {query.trim().length > 0
                   ? `No matches for “${query.trim()}”`
-                  : statusFilter === "done"
-                    ? "No done tasks yet"
-                    : "No open tasks"}
+                  : statusFilter === "delegated"
+                    ? "No delegated tasks yet"
+                    : statusFilter === "done"
+                      ? "No done tasks yet"
+                      : "No open tasks"}
               </p>
               <p className="empty__text">
                 {query.trim().length > 0
                   ? "Try a different title, tag, or status filter."
-                  : statusFilter === "done"
-                    ? "Mark a task done and it will show up here."
-                    : "Every task is done. Add a new one or restore a task."}
+                  : statusFilter === "delegated"
+                    ? "Open a project and add a task, or delegate one from your inbox."
+                    : statusFilter === "done"
+                      ? "Mark a task done and it will show up here."
+                      : "Every task is done. Add a new one or restore a task."}
               </p>
               <button
                 type="button"
@@ -506,12 +571,107 @@ export function TasksClient({
               </button>
             </div>
           ) : (
-            <ul className="task-list" aria-label="Inbox tasks">
-              {filteredTasks.map((task) => {
+            <ul className="task-list" aria-label="Tasks">
+              {visibleItems.map((item) => {
+                if (item.kind === "delegated") {
+                  const task = item.task;
+                  const done = task.status === "done";
+                  const assignments = projectTaskAssignments(task);
+                  const project = projectsById.get(item.projectId);
+                  return (
+                    <li
+                      key={item.key}
+                      className={`card task-card task-card--delegated${done ? " task-card--done" : ""}`}
+                    >
+                      <div className="task-card__head">
+                        <div className="task-card__title-row">
+                          <h3 className="task-card__title">{task.title}</h3>
+                          {done && (
+                            <span className="status-chip status-chip--archived">Done</span>
+                          )}
+                        </div>
+                        <Link
+                          href={`/projects/${item.projectId}`}
+                          className="task-card__project-link"
+                        >
+                          {item.projectName}
+                        </Link>
+                      </div>
+
+                      <div className="tag-list" aria-label={`Tags for ${task.title}`}>
+                        {task.tags.map((tag) => (
+                          <span key={tag} className="tag-chip">
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+
+                      <dl className="task-meta">
+                        <div className="task-meta__item">
+                          <dt>Due</dt>
+                          <dd>{formatDate(task.dueDate)}</dd>
+                        </div>
+                        <div className="task-meta__item">
+                          <dt>Time</dt>
+                          <dd>{formatDuration(task.timeMinutes)}</dd>
+                        </div>
+                        <div className="task-meta__item">
+                          <dt>Energy</dt>
+                          <dd>
+                            <span className={`energy-badge energy-badge--${task.energy}`}>
+                              {ENERGY_LABELS[task.energy]}
+                            </span>
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {assignments.length > 0 && (
+                        <div
+                          className="task-card__assignees"
+                          role="group"
+                          aria-label={`Assignees for ${task.title}`}
+                        >
+                          {assignments.map((assignment, index) => {
+                            const person = assignment.personId
+                              ? peopleById.get(assignment.personId)
+                              : undefined;
+                            const role = assignment.roleId
+                              ? project?.roles.find((entry) => entry.id === assignment.roleId)
+                              : undefined;
+                            const personName =
+                              person?.name ??
+                              (assignment.personId ? "Missing person" : "No person");
+                            const roleTitle =
+                              role?.title ??
+                              (assignment.roleId ? "Missing role" : "No role");
+                            return (
+                              <span
+                                key={`${assignment.personId ?? "role"}:${assignment.roleId ?? "none"}:${index}`}
+                                className="task-card__assignee"
+                              >
+                                {person ? (
+                                  <Avatar name={person.name} size="sm" />
+                                ) : (
+                                  <span className="project-task__person-empty" aria-hidden="true">
+                                    ?
+                                  </span>
+                                )}
+                                <span className="task-card__assignee-name">{personName}</span>
+                                <span className="role-chip">{roleTitle}</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </li>
+                  );
+                }
+
+                const task = item.task;
                 const done = task.status === "done";
                 return (
                   <li
-                    key={task.id}
+                    key={item.key}
                     className={`card task-card${done ? " task-card--done" : ""}`}
                   >
                     <div className="task-card__head">

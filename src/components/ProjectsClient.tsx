@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { ApiError, createProjectRequest } from "@/lib/client/projects-api";
 import { ValidationError } from "@/lib/domain/errors";
@@ -11,12 +10,10 @@ import {
   PROJECT_STATUS_LABELS,
   compareProjects,
   parseProjectDraft,
-  projectPeopleCount,
-  projectProgress,
   type Project,
   type ProjectStatus,
 } from "@/lib/domain/project";
-import { formatDate } from "@/lib/format";
+import { ProjectCard } from "./ProjectCard";
 
 interface ProjectsClientProps {
   initialProjects: Project[];
@@ -339,75 +336,9 @@ export function ProjectsClient({ initialProjects, todayKey }: ProjectsClientProp
             </div>
           ) : (
             <ul className="projects-grid" aria-label="Projects">
-              {filteredProjects.map((project) => {
-                const openTasks = project.tasks.filter((task) => task.status === "open").length;
-                const doneTasks = project.tasks.length - openTasks;
-                const progress = projectProgress(project);
-                const peopleCount = projectPeopleCount(project);
-                return (
-                  <li key={project.id} className="card project-card">
-                    <Link href={`/projects/${project.id}`} className="project-card__link">
-                      <div className="project-card__top">
-                        <h3 className="project-card__name">{project.name}</h3>
-                        <span
-                          className={`project-status project-status--${project.status}`}
-                        >
-                          {PROJECT_STATUS_LABELS[project.status]}
-                        </span>
-                      </div>
-
-                      {project.description.length > 0 && (
-                        <p className="project-card__description">{project.description}</p>
-                      )}
-
-                      <p className="project-card__dates">
-                        {formatDate(project.startDate)} → {formatDate(project.dueDate)}
-                      </p>
-
-                      <dl className="project-card__stats">
-                        <div className="project-card__stat">
-                          <dt>Roles</dt>
-                          <dd>{project.roles.length}</dd>
-                        </div>
-                        <div className="project-card__stat">
-                          <dt>People</dt>
-                          <dd>{peopleCount}</dd>
-                        </div>
-                        <div className="project-card__stat">
-                          <dt>Tasks</dt>
-                          <dd>
-                            {doneTasks}/{project.tasks.length}
-                          </dd>
-                        </div>
-                      </dl>
-
-                      <div
-                        className="project-card__progress"
-                        role="progressbar"
-                        aria-label={`${project.name} task progress`}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={progress}
-                      >
-                        <span
-                          className="project-card__progress-fill"
-                          style={{ width: `${progress}%` }}
-                        />
-                      </div>
-                      <p className="project-card__footer">
-                        {openTasks === 0
-                          ? project.tasks.length === 0
-                            ? "No tasks yet"
-                            : "All tasks done"
-                          : `${openTasks} open ${openTasks === 1 ? "task" : "tasks"}`}
-                        <span className="project-card__chevron" aria-hidden="true">
-                          →
-                        </span>
-                      </p>
-                    </Link>
-                  </li>
-                );
-              })}
+              {filteredProjects.map((project) => (
+                <ProjectCard key={project.id} project={project} />
+              ))}
             </ul>
           )}
         </section>
