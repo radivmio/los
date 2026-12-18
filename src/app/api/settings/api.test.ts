@@ -20,7 +20,7 @@ beforeEach(() => {
   mocks.repository = createInMemorySettingsRepository();
 });
 
-const DEFAULT_ORDER = ["home", "people", "tasks", "notes", "calendar"];
+const DEFAULT_ORDER = ["home", "shortcuts", "people", "tasks", "notes", "calendar"];
 
 function jsonRequest(method: string, body?: unknown): Request {
   return new Request("http://localhost/api/settings", {
@@ -54,7 +54,7 @@ describe("settings API", () => {
   });
 
   it("saves a reordered feature list", async () => {
-    const order = ["calendar", "tasks", "home", "people", "notes"];
+    const order = ["calendar", "tasks", "home", "shortcuts", "people", "notes"];
     const put = await putSettingsRoute(
       jsonRequest("PUT", { hiddenFeatures: ["people"], featureOrder: order }),
     );

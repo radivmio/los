@@ -32,6 +32,7 @@ vi.mock("next/link", () => ({
 
 const DEFAULT_ORDER: WorkspaceSettings["featureOrder"] = [
   "home",
+  "shortcuts",
   "people",
   "tasks",
   "notes",
@@ -135,6 +136,7 @@ describe("WorkspaceSettingsProvider", () => {
   it("reorders the sidebar immediately after a Settings reorder", async () => {
     const reordered: WorkspaceSettings["featureOrder"] = [
       "home",
+      "shortcuts",
       "tasks",
       "people",
       "notes",
@@ -162,9 +164,10 @@ describe("WorkspaceSettingsProvider", () => {
       { key: "ArrowUp" },
     );
 
-    expect(await screen.findByText("Tasks moved to position 2.")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks moved to position 3.")).toBeInTheDocument();
     expect(navLabels()).toEqual([
       "Home",
+      "Shortcuts",
       "Tasks",
       "People",
       "Sticky notes",

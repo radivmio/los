@@ -42,6 +42,7 @@ const NAV_ICONS: Record<FeatureId, React.ReactNode> = {
       <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
     </>
   ),
+  shortcuts: <path d="M13 2.5 5 13.5h5.8L10.2 21.5 19 10.5h-5.8L13 2.5z" />,
   people: (
     <>
       <path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20" />

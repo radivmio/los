@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
-const DEFAULT_ORDER = ["home", "people", "tasks", "notes", "calendar"];
+const DEFAULT_ORDER = ["home", "shortcuts", "people", "tasks", "notes", "calendar"];
 
 function initial(overrides: Partial<WorkspaceSettings> = {}): WorkspaceSettings {
   return {
@@ -50,6 +50,7 @@ function rowFor(container: HTMLElement, id: string): HTMLElement {
 
 const DISPLAY_NAMES: Record<string, string> = {
   home: "Home",
+  shortcuts: "Shortcuts",
   people: "People",
   tasks: "Tasks",
   notes: "Sticky notes",
@@ -86,14 +87,17 @@ describe("SettingsClient", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Workspace" })).toBeInTheDocument();
     const list = screen.getByRole("list", { name: "Features" });
     expect(list).toHaveTextContent("Home");
+    expect(list).toHaveTextContent("Shortcuts");
+    expect(list).toHaveTextContent("/shortcuts");
     expect(list).toHaveTextContent("People");
     expect(list).toHaveTextContent("Tasks");
     expect(list).toHaveTextContent("Sticky notes");
     expect(list).toHaveTextContent("/notes");
     expect(list).toHaveTextContent("Calendar");
     expect(list).toHaveTextContent("/calendar");
-    expect(screen.getAllByText("Visible")).toHaveLength(5);
+    expect(screen.getAllByText("Visible")).toHaveLength(6);
     expect(screen.getByRole("button", { name: "Archive Home" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Archive Shortcuts" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive People" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive Tasks" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Archive Sticky notes" })).toBeInTheDocument();
@@ -105,7 +109,7 @@ describe("SettingsClient", () => {
     const { container } = render(
       <SettingsClient
         initialSettings={initial({
-          featureOrder: ["calendar", "tasks", "people", "home"],
+          featureOrder: ["calendar", "tasks", "people", "home", "notes", "shortcuts"],
         })}
       />,
     );
@@ -116,11 +120,12 @@ describe("SettingsClient", () => {
       "People",
       "Home",
       "Sticky notes",
+      "Shortcuts",
     ]);
     expect(
       [...container.querySelectorAll(".settings-row__position")].map((node) => node.textContent),
-    ).toEqual(["1", "2", "3", "4", "5"]);
-    expect(screen.getAllByRole("button", { name: /^Reorder .* Drag/ })).toHaveLength(5);
+    ).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(screen.getAllByRole("button", { name: /^Reorder .* Drag/ })).toHaveLength(6);
     const handles = screen.getAllByRole("button", { name: /^Reorder .* Drag/ });
     for (const handle of handles) {
       expect(handle.tagName).toBe("BUTTON");
@@ -198,7 +203,7 @@ describe("SettingsClient", () => {
   });
 
   it("drags a feature to a new spot and persists the resulting order", async () => {
-    const reordered = ["people", "home", "tasks", "notes", "calendar"];
+    const reordered = ["shortcuts", "people", "home", "tasks", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -213,7 +218,7 @@ describe("SettingsClient", () => {
     dragRow(container, "home", "people");
 
     expect(
-      await screen.findByText("Home moved to position 2."),
+      await screen.findByText("Home moved to position 3."),
     ).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -223,6 +228,7 @@ describe("SettingsClient", () => {
       featureOrder: reordered,
     });
     expect(rowNames(container)).toEqual([
+      "Shortcuts",
       "People",
       "Home",
       "Tasks",
@@ -233,7 +239,7 @@ describe("SettingsClient", () => {
   });
 
   it("drags a feature up the list", async () => {
-    const reordered = ["home", "tasks", "people", "notes", "calendar"];
+    const reordered = ["home", "shortcuts", "tasks", "people", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -247,7 +253,7 @@ describe("SettingsClient", () => {
     const { container } = render(<SettingsClient initialSettings={initial()} />);
     dragRow(container, "tasks", "people");
 
-    expect(await screen.findByText("Tasks moved to position 2.")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks moved to position 3.")).toBeInTheDocument();
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({
       hiddenFeatures: [],
@@ -255,6 +261,7 @@ describe("SettingsClient", () => {
     });
     expect(rowNames(container)).toEqual([
       "Home",
+      "Shortcuts",
       "Tasks",
       "People",
       "Sticky notes",
@@ -263,7 +270,7 @@ describe("SettingsClient", () => {
   });
 
   it("keeps the drag alive when a native drag fires pointercancel", async () => {
-    const reordered = ["people", "home", "tasks", "notes", "calendar"];
+    const reordered = ["people", "home", "shortcuts", "tasks", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -295,6 +302,7 @@ describe("SettingsClient", () => {
     expect(rowNames(container)).toEqual([
       "People",
       "Home",
+      "Shortcuts",
       "Tasks",
       "Sticky notes",
       "Calendar",
@@ -321,6 +329,7 @@ describe("SettingsClient", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(rowNames(container)).toEqual([
       "Home",
+      "Shortcuts",
       "People",
       "Tasks",
       "Sticky notes",
@@ -329,7 +338,7 @@ describe("SettingsClient", () => {
   });
 
   it("reorders archived features by drag", async () => {
-    const reordered = ["home", "tasks", "people", "notes", "calendar"];
+    const reordered = ["home", "shortcuts", "tasks", "people", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -345,7 +354,7 @@ describe("SettingsClient", () => {
     );
     dragRow(container, "people", "tasks");
 
-    expect(await screen.findByText("People moved to position 3.")).toBeInTheDocument();
+    expect(await screen.findByText("People moved to position 4.")).toBeInTheDocument();
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({
       hiddenFeatures: ["people"],
@@ -354,7 +363,7 @@ describe("SettingsClient", () => {
   });
 
   it("reorders on touch drag using the pointer fallback", async () => {
-    const reordered = ["people", "home", "tasks", "notes", "calendar"];
+    const reordered = ["shortcuts", "people", "home", "tasks", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -380,7 +389,7 @@ describe("SettingsClient", () => {
     }
 
     expect(
-      await screen.findByText("Home moved to position 2."),
+      await screen.findByText("Home moved to position 3."),
     ).toBeInTheDocument();
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({
@@ -388,6 +397,7 @@ describe("SettingsClient", () => {
       featureOrder: reordered,
     });
     expect(rowNames(container)).toEqual([
+      "Shortcuts",
       "People",
       "Home",
       "Tasks",
@@ -397,7 +407,7 @@ describe("SettingsClient", () => {
   });
 
   it("reorders with the keyboard from the drag handle", async () => {
-    const reordered = ["home", "tasks", "people", "notes", "calendar"];
+    const reordered = ["home", "shortcuts", "tasks", "people", "notes", "calendar"];
     fetchMock.mockResolvedValueOnce(
       Response.json({
         settings: {
@@ -411,7 +421,7 @@ describe("SettingsClient", () => {
     const { container } = render(<SettingsClient initialSettings={initial()} />);
     fireEvent.keyDown(handleFor("tasks"), { key: "ArrowUp" });
 
-    expect(await screen.findByText("Tasks moved to position 2.")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks moved to position 3.")).toBeInTheDocument();
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({
       hiddenFeatures: [],
@@ -419,6 +429,7 @@ describe("SettingsClient", () => {
     });
     expect(rowNames(container)).toEqual([
       "Home",
+      "Shortcuts",
       "Tasks",
       "People",
       "Sticky notes",

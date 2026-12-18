@@ -10,21 +10,29 @@ import {
   parseWorkspaceSettingsDraft,
 } from "./settings";
 
-const DEFAULT_ORDER = ["home", "people", "tasks", "notes", "calendar"];
+const DEFAULT_ORDER = ["home", "shortcuts", "people", "tasks", "notes", "calendar"];
 
 describe("settings domain", () => {
   it("defines every feature with routes", () => {
-    expect(FEATURE_IDS).toEqual(["home", "people", "tasks", "notes", "calendar"]);
+    expect(FEATURE_IDS).toEqual([
+      "home",
+      "shortcuts",
+      "people",
+      "tasks",
+      "notes",
+      "calendar",
+    ]);
     expect(FEATURES.map((feature) => feature.id)).toEqual([
       "home",
+      "shortcuts",
       "people",
       "tasks",
       "notes",
       "calendar",
     ]);
     expect(featureForPath("/")).toMatchObject({ id: "home" });
-    expect(featureForPath("/shortcuts")).toMatchObject({ id: "home" });
-    expect(featureForPath("/shortcuts/new")).toMatchObject({ id: "home" });
+    expect(featureForPath("/shortcuts")).toMatchObject({ id: "shortcuts" });
+    expect(featureForPath("/shortcuts/new")).toMatchObject({ id: "shortcuts" });
     expect(featureForPath("/people")).toMatchObject({ id: "people" });
     expect(featureForPath("/people/abc")).toMatchObject({ id: "people" });
     expect(featureForPath("/tasks")).toMatchObject({ id: "tasks" });
@@ -36,12 +44,16 @@ describe("settings domain", () => {
     expect(featureForPath("/settings")).toBeNull();
   });
 
-  it("labels the root feature Home", () => {
+  it("labels the root feature Home and keeps Shortcuts as its own tab", () => {
     expect(FEATURES.find((feature) => feature.id === "home")?.name).toBe("Home");
+    expect(FEATURES.find((feature) => feature.id === "home")?.href).toBe("/");
+    expect(FEATURES.find((feature) => feature.id === "shortcuts")?.name).toBe("Shortcuts");
+    expect(FEATURES.find((feature) => feature.id === "shortcuts")?.href).toBe("/shortcuts");
   });
 
   it("recognizes feature ids", () => {
     expect(isFeatureId("home")).toBe(true);
+    expect(isFeatureId("shortcuts")).toBe(true);
     expect(isFeatureId("people")).toBe(true);
     expect(isFeatureId("tasks")).toBe(true);
     expect(isFeatureId("notes")).toBe(true);
@@ -67,11 +79,13 @@ describe("settings domain", () => {
       "tasks",
       "home",
       "people",
+      "shortcuts",
       "notes",
     ]);
     expect(orderFeatures(["tasks", "tasks"])).toEqual([
       "tasks",
       "home",
+      "shortcuts",
       "people",
       "notes",
       "calendar",
@@ -83,7 +97,7 @@ describe("settings domain", () => {
       }),
     ).toEqual({
       hiddenFeatures: [],
-      featureOrder: ["calendar", "home", "people", "tasks", "notes"],
+      featureOrder: ["calendar", "home", "shortcuts", "people", "tasks", "notes"],
     });
   });
 

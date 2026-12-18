@@ -1,6 +1,6 @@
 import { ValidationError } from "./errors";
 
-export const FEATURE_IDS = ["home", "people", "tasks", "notes", "calendar"] as const;
+export const FEATURE_IDS = ["home", "shortcuts", "people", "tasks", "notes", "calendar"] as const;
 export type FeatureId = (typeof FEATURE_IDS)[number];
 
 export const DEFAULT_FEATURE_ORDER: readonly FeatureId[] = FEATURE_IDS;
@@ -21,6 +21,14 @@ export const FEATURES: readonly FeatureDefinition[] = [
     description: "Top shortcuts, tasks due today, and this week's calendar.",
     href: "/",
     exactPaths: ["/"],
+    matchPrefixes: [],
+  },
+  {
+    id: "shortcuts",
+    name: "Shortcuts",
+    description: "Curated list of your most visited sites, ranked by visits.",
+    href: "/shortcuts",
+    exactPaths: ["/shortcuts"],
     matchPrefixes: ["/shortcuts"],
   },
   {
