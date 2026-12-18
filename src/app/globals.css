@@ -3983,6 +3983,33 @@ ul {
   background: var(--surface-muted);
 }
 
+.calendar-entry--delegated {
+  border-left-style: dashed;
+  border-left-color: var(--accent-strong);
+}
+
+.calendar-entry__badge {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.calendar-agenda .role-chip--delegated {
+  border-color: var(--accent-strong);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 680;
+}
+
 .calendar-agenda {
   border: 2px solid var(--ink);
   box-shadow: var(--shadow-hard);

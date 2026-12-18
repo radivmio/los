@@ -1,3 +1,4 @@
+import { projectTaskEntries, type Project } from "./project";
 import type { EnergyLevel, Task, TaskStatus } from "./task";
 
 /** A calendar month. `month` is zero-based (0 = January, 11 = December). */
@@ -41,6 +42,10 @@ export interface CalendarEntry {
   energy?: EnergyLevel;
   status?: TaskStatus;
   href?: string;
+  /** True for tasks delegated into a project. */
+  delegated?: boolean;
+  projectId?: string;
+  projectName?: string;
 }
 
 export const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -221,6 +226,28 @@ export function taskEntries(tasks: readonly Task[]): CalendarEntry[] {
     energy: task.energy,
     status: task.status,
     href: "/tasks",
+  }));
+}
+
+/**
+ * Maps delegated project tasks onto their due dates, marked as delegated and
+ * linked back to their project page.
+ */
+export function projectTaskCalendarEntries(projects: readonly Project[]): CalendarEntry[] {
+  return projectTaskEntries(projects).map(({ projectId, projectName, task }) => ({
+    id: `project-task:${projectId}:${task.id}`,
+    dateKey: task.dueDate,
+    title: task.title,
+    source: "project",
+    sourceLabel: "Delegated",
+    delegated: true,
+    projectId,
+    projectName,
+    tags: [...task.tags],
+    timeMinutes: task.timeMinutes,
+    energy: task.energy,
+    status: task.status,
+    href: `/projects/${projectId}`,
   }));
 }
 

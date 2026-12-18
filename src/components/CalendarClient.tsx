@@ -11,17 +11,22 @@ import {
   isSameMonth,
   monthLabel,
   parseDateKey,
+  projectTaskCalendarEntries,
   shiftMonth,
   taskEntries,
   type CalendarEntry,
   type CalendarMonth,
 } from "@/lib/domain/calendar";
+import type { Project } from "@/lib/domain/project";
 import { ENERGY_LABELS } from "@/lib/domain/task";
 import type { Task } from "@/lib/domain/task";
 import { formatDuration } from "@/lib/format";
 
+const NO_PROJECTS: Project[] = [];
+
 interface CalendarClientProps {
   initialTasks: Task[];
+  projects?: Project[];
   todayKey: string;
   initialMonth: CalendarMonth;
 }
@@ -30,16 +35,26 @@ interface EntrySource {
   entries: CalendarEntry[];
 }
 
-/** Future features plug in here by contributing entries alongside tasks. */
-function collectEntries(tasks: readonly Task[]): EntrySource {
-  return { entries: taskEntries(tasks) };
+/** Inbox tasks and delegated project tasks share one calendar. */
+function collectEntries(tasks: readonly Task[], projects: readonly Project[]): EntrySource {
+  return {
+    entries: [...taskEntries(tasks), ...projectTaskCalendarEntries(projects)],
+  };
 }
 
-export function CalendarClient({ initialTasks, todayKey, initialMonth }: CalendarClientProps) {
+export function CalendarClient({
+  initialTasks,
+  projects = NO_PROJECTS,
+  todayKey,
+  initialMonth,
+}: CalendarClientProps) {
   const [viewMonth, setViewMonth] = useState<CalendarMonth>(() => ({ ...initialMonth }));
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
 
-  const entries = useMemo(() => collectEntries(initialTasks).entries, [initialTasks]);
+  const entries = useMemo(
+    () => collectEntries(initialTasks, projects).entries,
+    [initialTasks, projects],
+  );
   const entriesByDate = useMemo(() => groupEntriesByDate(entries), [entries]);
   const weeks = useMemo(() => buildMonthGrid(viewMonth), [viewMonth]);
   const monthEntryCount = useMemo(
@@ -73,8 +88,8 @@ export function CalendarClient({ initialTasks, todayKey, initialMonth }: Calenda
           <p className="eyebrow">Calendar</p>
           <h1>{monthLabel(viewMonth)}</h1>
           <p className="page-subtitle">
-            Tasks placed on their due dates, with room for other features to show up here
-            later.
+            Tasks and delegated project tasks placed on their due dates, with room for
+            other features to show up here later.
           </p>
         </div>
         <div className="stat-strip" aria-label="Calendar summary">
@@ -167,8 +182,16 @@ export function CalendarClient({ initialTasks, todayKey, initialMonth }: Calenda
                               key={entry.id}
                               className={`calendar-entry calendar-entry--${entry.energy ?? "none"}${
                                 entry.status === "done" ? " calendar-entry--done" : ""
-                              }`}
+                              }${entry.delegated ? " calendar-entry--delegated" : ""}`}
+                              title={
+                                entry.delegated && entry.projectName
+                                  ? `Delegated · ${entry.projectName}`
+                                  : undefined
+                              }
                             >
+                              {entry.delegated && (
+                                <span className="calendar-entry__badge">Delegated</span>
+                              )}
                               {entry.title}
                             </span>
                           ))}
@@ -227,7 +250,12 @@ export function CalendarClient({ initialTasks, todayKey, initialMonth }: Calenda
                         {done && (
                           <span className="status-chip status-chip--visible">Done</span>
                         )}
-                        <span className="role-chip">{entry.sourceLabel}</span>
+                        {entry.delegated && (
+                          <span className="role-chip role-chip--delegated">Delegated</span>
+                        )}
+                        <span className="role-chip">
+                          {entry.projectName ?? entry.sourceLabel}
+                        </span>
                       </span>
                     </div>
                     {entry.tags && entry.tags.length > 0 && (
@@ -268,7 +296,7 @@ export function CalendarClient({ initialTasks, todayKey, initialMonth }: Calenda
                     {entry.href && (
                       <div className="calendar-agenda__section calendar-agenda__section--action">
                         <Link href={entry.href} className="calendar-agenda__link">
-                          Open in Tasks
+                          {entry.source === "project" ? "Open project" : "Open in Tasks"}
                           <span aria-hidden="true">→</span>
                         </Link>
                       </div>

@@ -2,6 +2,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { Project, ProjectTask } from "@/lib/domain/project";
 import type { Task } from "@/lib/domain/task";
 import { CalendarClient } from "./CalendarClient";
 
@@ -36,12 +37,51 @@ function makeTask(overrides: Partial<Task> = {}): Task {
   };
 }
 
+function makeProjectTask(overrides: Partial<ProjectTask> = {}): ProjectTask {
+  return {
+    id: "pt1",
+    title: "Draft the brief",
+    tags: ["writing"],
+    timeMinutes: 45,
+    energy: "high",
+    dueDate: "2026-12-18",
+    status: "open",
+    completedAt: null,
+    roleId: "r1",
+    assigneeId: "p1",
+    createdAt: "2026-12-17T09:00:00.000Z",
+    updatedAt: "2026-12-17T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function makeProject(overrides: Partial<Project> = {}): Project {
+  return {
+    id: "proj1",
+    name: "Kitchen remodel",
+    description: "",
+    status: "active",
+    startDate: "2026-12-01",
+    dueDate: "2027-01-15",
+    roles: [],
+    tasks: [makeProjectTask()],
+    createdAt: "2026-12-01T09:00:00.000Z",
+    updatedAt: "2026-12-01T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
 const TODAY = "2026-12-17";
 const DECEMBER = { year: 2026, month: 11 };
 
-function renderCalendar(tasks: Task[] = []) {
+function renderCalendar(tasks: Task[] = [], projects: Project[] = []) {
   return render(
-    <CalendarClient initialTasks={tasks} todayKey={TODAY} initialMonth={DECEMBER} />,
+    <CalendarClient
+      initialTasks={tasks}
+      projects={projects}
+      todayKey={TODAY}
+      initialMonth={DECEMBER}
+    />,
   );
 }
 
@@ -225,5 +265,166 @@ describe("CalendarClient", () => {
     expect(
       within(day).getByText("Call the bank", { selector: ".calendar-entry" }),
     ).toHaveClass("calendar-entry--done");
+  });
+
+  it("shows delegated project tasks in the grid marked as delegated", () => {
+    const tasks = [
+      makeTask({ id: "t1", title: "Call the bank", dueDate: "2026-12-18" }),
+    ];
+    const projects = [
+      makeProject({
+        tasks: [
+          makeProjectTask({ id: "pt1", title: "Draft the brief", dueDate: "2026-12-18" }),
+          makeProjectTask({ id: "pt2", title: "New year project task", dueDate: "2027-01-05" }),
+        ],
+      }),
+    ];
+    renderCalendar(tasks, projects);
+
+    const summary = screen.getByLabelText("Calendar summary");
+    expect(summary).toHaveTextContent(/2\s*entries/i);
+    expect(summary).toHaveTextContent(/3\s*total tasks/i);
+
+    const day = screen.getByRole("gridcell", {
+      name: "Friday, 18 December 2026, 2 entries",
+    });
+    expect(day).toHaveTextContent("Call the bank");
+    expect(day).toHaveTextContent("Draft the brief");
+    const delegatedEntry = within(day).getByText("Draft the brief", {
+      selector: ".calendar-entry",
+    });
+    expect(delegatedEntry).toHaveClass("calendar-entry--delegated");
+    expect(delegatedEntry).toHaveAttribute("title", "Delegated · Kitchen remodel");
+    expect(delegatedEntry.querySelector(".calendar-entry__badge")).toHaveTextContent("Delegated");
+    const inboxEntry = within(day).getByText("Call the bank", {
+      selector: ".calendar-entry",
+    });
+    expect(inboxEntry).not.toHaveClass("calendar-entry--delegated");
+    expect(inboxEntry.querySelector(".calendar-entry__badge")).toBeNull();
+
+    expect(
+      screen.getByRole("gridcell", { name: "Tuesday, 5 January 2027, 1 entry" }),
+    ).toHaveTextContent("New year project task");
+  });
+
+  it("shows delegated project details and project link in the selected-day agenda", async () => {
+    const user = userEvent.setup();
+    renderCalendar(
+      [makeTask({ id: "t1", title: "Call the bank", dueDate: "2026-12-18" })],
+      [
+        makeProject({
+          id: "proj1",
+          name: "Kitchen remodel",
+          tasks: [
+            makeProjectTask({
+              id: "pt1",
+              title: "Draft the brief",
+              tags: ["writing", "deep-work"],
+              timeMinutes: 45,
+              energy: "high",
+              dueDate: "2026-12-18",
+            }),
+          ],
+        }),
+      ],
+    );
+
+    await user.click(
+      screen.getByRole("gridcell", { name: "Friday, 18 December 2026, 2 entries" }),
+    );
+
+    const agenda = screen.getByRole("list", { name: "Entries for 2026-12-18" });
+    const items = within(agenda).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("Call the bank");
+    expect(items[0]).toHaveTextContent("Task");
+    expect(
+      within(items[0]).getByRole("link", { name: "Open in Tasks" }),
+    ).toHaveAttribute("href", "/tasks");
+
+    expect(items[1]).toHaveTextContent("Draft the brief");
+    expect(items[1]).toHaveTextContent("Delegated");
+    expect(items[1]).toHaveTextContent("Kitchen remodel");
+    expect(items[1]).toHaveTextContent("#writing");
+    expect(items[1]).toHaveTextContent("#deep-work");
+    expect(items[1]).toHaveTextContent("45m");
+    expect(items[1]).toHaveTextContent("High");
+    expect(items[1]).toHaveClass("calendar-agenda__item--high");
+    const delegatedChip = items[1].querySelector(".role-chip--delegated");
+    expect(delegatedChip).not.toBeNull();
+    expect(delegatedChip).toHaveTextContent("Delegated");
+    expect(
+      within(items[1]).getByRole("link", { name: "Open project" }),
+    ).toHaveAttribute("href", "/projects/proj1");
+    expect(
+      within(items[1]).queryByRole("link", { name: "Open in Tasks" }),
+    ).toBeNull();
+  });
+
+  it("marks done delegated project tasks as done in the grid and agenda", async () => {
+    const user = userEvent.setup();
+    renderCalendar(
+      [],
+      [
+        makeProject({
+          tasks: [
+            makeProjectTask({
+              id: "pt1",
+              title: "Draft the brief",
+              dueDate: "2026-12-18",
+              status: "done",
+              completedAt: "2026-12-18T10:00:00.000Z",
+            }),
+          ],
+        }),
+      ],
+    );
+
+    const day = screen.getByRole("gridcell", {
+      name: "Friday, 18 December 2026, 1 entry",
+    });
+    const entry = within(day).getByText("Draft the brief", {
+      selector: ".calendar-entry",
+    });
+    expect(entry).toHaveClass("calendar-entry--done");
+    expect(entry).toHaveClass("calendar-entry--delegated");
+
+    await user.click(day);
+    const agenda = screen.getByRole("list", { name: "Entries for 2026-12-18" });
+    const item = within(agenda).getByRole("listitem");
+    expect(item).toHaveTextContent("Draft the brief");
+    expect(item).toHaveTextContent("Done");
+    expect(item).toHaveTextContent("Delegated");
+    expect(item).toHaveClass("calendar-agenda__item--done");
+    expect(item.querySelector(".calendar-agenda__title")).toHaveClass(
+      "calendar-agenda__title--done",
+    );
+    expect(
+      within(item).getByRole("link", { name: "Open project" }),
+    ).toHaveAttribute("href", "/projects/proj1");
+  });
+
+  it("sorts delegated and inbox entries together by title on a shared day", async () => {
+    const user = userEvent.setup();
+    renderCalendar(
+      [makeTask({ id: "t1", title: "Zebra admin", dueDate: "2026-12-18" })],
+      [
+        makeProject({
+          tasks: [
+            makeProjectTask({ id: "pt1", title: "Alpha project", dueDate: "2026-12-18" }),
+          ],
+        }),
+      ],
+    );
+
+    await user.click(
+      screen.getByRole("gridcell", { name: "Friday, 18 December 2026, 2 entries" }),
+    );
+    const agenda = screen.getByRole("list", { name: "Entries for 2026-12-18" });
+    const items = within(agenda).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Alpha project");
+    expect(items[0]).toHaveTextContent("Delegated");
+    expect(items[1]).toHaveTextContent("Zebra admin");
+    expect(items[1]).toHaveTextContent("Task");
   });
 });

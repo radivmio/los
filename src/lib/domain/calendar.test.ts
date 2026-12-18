@@ -10,6 +10,7 @@ import {
   monthLabel,
   monthOfDate,
   parseDateKey,
+  projectTaskCalendarEntries,
   shiftMonth,
   taskEntries,
   toDateKey,
@@ -17,6 +18,7 @@ import {
   weekRangeLabel,
   type CalendarEntry,
 } from "./calendar";
+import type { Project, ProjectTask } from "./project";
 import type { Task } from "./task";
 
 function makeTask(overrides: Partial<Task> = {}): Task {
@@ -31,6 +33,40 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     completedAt: null,
     createdAt: "2026-12-17T09:00:00.000Z",
     updatedAt: "2026-12-17T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function makeProjectTask(overrides: Partial<ProjectTask> = {}): ProjectTask {
+  return {
+    id: "pt1",
+    title: "Draft the brief",
+    tags: ["writing"],
+    timeMinutes: 45,
+    energy: "high",
+    dueDate: "2026-12-18",
+    status: "open",
+    completedAt: null,
+    roleId: "r1",
+    assigneeId: "p1",
+    createdAt: "2026-12-17T09:00:00.000Z",
+    updatedAt: "2026-12-17T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function makeProject(overrides: Partial<Project> = {}): Project {
+  return {
+    id: "proj1",
+    name: "Kitchen remodel",
+    description: "",
+    status: "active",
+    startDate: "2026-12-01",
+    dueDate: "2027-01-15",
+    roles: [],
+    tasks: [makeProjectTask()],
+    createdAt: "2026-12-01T09:00:00.000Z",
+    updatedAt: "2026-12-01T09:00:00.000Z",
     ...overrides,
   };
 }
@@ -173,6 +209,65 @@ describe("calendar entries", () => {
       },
       expect.objectContaining({ id: "task:t2", title: "Pay rent", energy: "high" }),
     ]);
+  });
+
+  it("maps delegated project tasks onto their due dates with a project marker", () => {
+    const entries = projectTaskCalendarEntries([
+      makeProject({
+        id: "proj1",
+        name: "Kitchen remodel",
+        tasks: [
+          makeProjectTask({ id: "pt1", title: "Draft the brief" }),
+          makeProjectTask({
+            id: "pt2",
+            title: "Order tiles",
+            tags: ["shopping"],
+            timeMinutes: 20,
+            energy: "low",
+            dueDate: "2026-12-20",
+            status: "done",
+            completedAt: "2026-12-20T10:00:00.000Z",
+          }),
+        ],
+      }),
+      makeProject({
+        id: "proj2",
+        name: "Tax prep",
+        tasks: [makeProjectTask({ id: "pt3", title: "Collect receipts" })],
+      }),
+    ]);
+
+    expect(entries).toHaveLength(3);
+    expect(entries[0]).toEqual({
+      id: "project-task:proj1:pt1",
+      dateKey: "2026-12-18",
+      title: "Draft the brief",
+      source: "project",
+      sourceLabel: "Delegated",
+      delegated: true,
+      projectId: "proj1",
+      projectName: "Kitchen remodel",
+      tags: ["writing"],
+      timeMinutes: 45,
+      energy: "high",
+      status: "open",
+      href: "/projects/proj1",
+    });
+    expect(entries[1]).toMatchObject({
+      id: "project-task:proj1:pt2",
+      dateKey: "2026-12-20",
+      tags: ["shopping"],
+      timeMinutes: 20,
+      energy: "low",
+      status: "done",
+    });
+    expect(entries[2]).toMatchObject({
+      id: "project-task:proj2:pt3",
+      projectId: "proj2",
+      projectName: "Tax prep",
+      href: "/projects/proj2",
+    });
+    expect(projectTaskCalendarEntries([])).toEqual([]);
   });
 
   it("groups entries by date and sorts each day by title", () => {

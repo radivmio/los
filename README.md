@@ -98,20 +98,25 @@ the sidebar order.
 
 ## Feature 5 — Calendar
 
-`/calendar` is a month view that places your tasks on their due dates.
+`/calendar` is a month view that places your inbox tasks and delegated project tasks on their
+due dates.
 
 - Fixed 6-week Sunday-first grid with previous/next month navigation and a **Today**
   button; today and the selected day are highlighted.
 - Each day cell shows up to three entries (tinted by energy level, struck through when
-  done) with a "+N more" hint; clicking a day opens an agenda panel with the full list:
-  title, source badge, Done chip for completed tasks, tags, time needed, energy needed,
-  and a link back to Tasks.
-- Calendar entries come from a source-agnostic `CalendarEntry` shape
-  (`src/lib/domain/calendar.ts`), so future features can contribute entries without
-  changing the grid or day panel.
-- Calendar reads tasks through the existing service on the server; no new Firestore
-  collection or API route is needed. Calendar can be archived from Settings like any other
-  feature.
+  done) with a "+N more" hint. Delegated project tasks are marked with a dashed accent
+  border and a small **Delegated** badge.
+- Clicking a day opens an agenda panel with the full list: title, source badge, Done chip
+  for completed tasks, tags, time needed, energy needed, and a link back to Tasks. Delegated
+  project tasks show a **Delegated** chip, the project name, and an **Open project** link
+  to `/projects/:id` instead.
+- Calendar entries are built from a source-agnostic `CalendarEntry` shape
+  (`src/lib/domain/calendar.ts`): `taskEntries` maps inbox tasks and
+  `projectTaskCalendarEntries` maps delegated project tasks, so the grid, counts, and day
+  panel treat both sources together.
+- Calendar reads tasks and projects through their existing services on the server; no new
+  Firestore collection or API route is needed. Calendar can be archived from Settings like
+  any other feature.
 
 ## Feature 6 — Sticky Notes
 
@@ -161,7 +166,8 @@ date.
   delegated assignment to the first held role. In the task panel, adding a person selects
   the first role they hold and changing the person rebinds to the first role the new person
   holds; role badges on task cards are read-only. The Tasks page lists all project tasks
-  under the **Delegated** filter as read-only cards.
+  under the **Delegated** filter as read-only cards, and the main `/calendar` shows them
+  on their due dates marked as delegated with a link to their project.
 - **Project calendar** — reuses the shared calendar grid/agenda domain helpers and shows
   the project's tasks on their due dates with day selection and month navigation; the
   day agenda lists all role titles and assignees on each task.
@@ -195,7 +201,8 @@ Open http://localhost:3000.
 - `/projects` — projects list: start a project and search your projects.
 - `/projects/[id]` — project page: edit/remove the project, manage roles and assigned
   people, add/toggle/assign/remove project tasks, and browse the project calendar.
-- `/calendar` — month calendar showing tasks on their due dates, with a selected-day
+- `/calendar` — month calendar showing inbox tasks and delegated project tasks on their
+  due dates (delegated ones marked and linked to their project), with a selected-day
   agenda.
 - `/settings` — workspace settings: reorder features in the sidebar, and archive or
   restore Home, Shortcuts, People, Tasks, Projects, Sticky notes, and Calendar.
