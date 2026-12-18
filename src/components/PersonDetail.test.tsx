@@ -228,9 +228,11 @@ describe("PersonDetail", () => {
       bestSkill: "Visual design",
       notes: "Ships clean files.",
     });
-    expect(screen.getByText("Current assessment")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Current assessment", {}, AUTOSAVE_TIMEOUT),
+    ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Specialist / Consultant" })).toBeInTheDocument();
-    expect(screen.getByText("Scored 13 Jan 2026")).toBeInTheDocument();
+    expect(await screen.findByText("Scored 13 Jan 2026")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: radioName(0, 1) })).toBeChecked();
     expect(screen.getByRole("radio", { name: radioName(7, 2) })).toBeChecked();
   });
