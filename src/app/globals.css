@@ -4834,49 +4834,170 @@ canvas {
   color: var(--ink-faint);
 }
 
-.project-task__assign {
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-top: 14px;
+.project-task__assignments {
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
   padding-top: 12px;
-  border-top: 2px dashed var(--line);
+  border-top: 1.5px dashed var(--line);
 }
 
-.project-task__assign .field {
-  flex: 1 1 150px;
-  min-width: 0;
+.project-task__assignments-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.project-task__assignments-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.project-task__assignments-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+
+.project-task__unassigned {
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--ink-faint);
 }
 
 .project-task__people {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .project-task__person {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
   min-width: 0;
-  max-width: 100%;
-  padding: 4px 8px 4px 6px;
-  border: 2px solid var(--line);
-  border-radius: 999px;
+  padding: 5px 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
   background: var(--surface-muted);
-  font-size: 0.8125rem;
-  overflow-wrap: anywhere;
 }
 
-.project-task__person-name {
+.project-task__person-empty {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-faint);
+}
+
+.project-task__person-select,
+.project-task__role-select {
+  min-width: 0;
+  height: 30px;
+  padding: 0 26px 0 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
   font-weight: 650;
+  text-overflow: ellipsis;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%),
+    linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
+  background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.project-task__person .role-chip {
-  font-size: 0.6875rem;
+.project-task__person-select {
+  flex: 1 1 140px;
+}
+
+.project-task__role-select {
+  flex: 0 1 130px;
+  border-color: #c9bdf8;
+  background-color: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.project-task__person-select:focus-visible,
+.project-task__role-select:focus-visible,
+.project-task__add-person:focus-visible,
+.project-task__remove-assignment:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.project-task__remove-assignment {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.project-task__remove-assignment:hover:not(:disabled) {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.project-task__add-person {
+  justify-self: start;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 28px 0 10px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--accent-strong);
+  font-size: 12.5px;
+  font-weight: 700;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--accent-strong) 50%),
+    linear-gradient(135deg, var(--accent-strong) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 10px) 50%;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.project-task__add-person:hover:not(:disabled) {
+  border-style: solid;
+  background-color: var(--accent-soft);
+}
+
+.project-task__person-select:disabled,
+.project-task__role-select:disabled,
+.project-task__add-person:disabled,
+.project-task__remove-assignment:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 /* Roles */
@@ -5150,12 +5271,50 @@ canvas {
     align-items: flex-start;
   }
 
-  .project-task__assign {
-    gap: 10px;
+  .project-task__person {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) 34px;
+    grid-template-areas:
+      "avatar person remove"
+      ". role role";
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
   }
 
-  .project-task__assign .field {
-    flex: 1 1 100%;
+  .project-task__person > .avatar,
+  .project-task__person-empty {
+    grid-area: avatar;
+  }
+
+  .project-task__person-select {
+    grid-area: person;
+    width: 100%;
+  }
+
+  .project-task__role-select {
+    grid-area: role;
+    width: 100%;
+  }
+
+  .project-task__person-select,
+  .project-task__role-select,
+  .project-task__add-person {
+    height: 36px;
+    font-size: 13px;
+  }
+
+  .project-task__remove-assignment {
+    grid-area: remove;
+    width: 34px;
+    height: 34px;
+    border-color: var(--line);
+    background: var(--surface);
+  }
+
+  .project-task__add-person {
+    justify-self: stretch;
+    width: 100%;
   }
 
   .project-role-card {

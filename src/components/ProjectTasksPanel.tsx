@@ -19,6 +19,7 @@ import {
   projectTaskAssignments,
   type Project,
   type ProjectTask,
+  type ProjectTaskAssignment,
   type ProjectTaskDraft,
 } from "@/lib/domain/project";
 import {
@@ -53,6 +54,37 @@ function draftFromTask(task: ProjectTask, overrides: Partial<ProjectTaskDraft> =
     assigneeId: primary?.personId ?? null,
     ...(extras.length > 0 ? { extraAssignments: extras } : {}),
     ...overrides,
+  };
+}
+
+function draftFromAssignments(
+  task: ProjectTask,
+  assignments: ProjectTaskAssignment[],
+): ProjectTaskDraft {
+  const seenPeople = new Set<string>();
+  const normalized = assignments.filter((entry) => {
+    if (entry.personId === null && entry.roleId === null) {
+      return false;
+    }
+    if (entry.personId !== null) {
+      if (seenPeople.has(entry.personId)) {
+        return false;
+      }
+      seenPeople.add(entry.personId);
+    }
+    return true;
+  });
+  const [primary, ...extras] = normalized;
+  return {
+    title: task.title,
+    tags: [...task.tags],
+    timeMinutes: task.timeMinutes,
+    energy: task.energy,
+    dueDate: task.dueDate,
+    status: task.status,
+    roleId: primary?.roleId ?? null,
+    assigneeId: primary?.personId ?? null,
+    extraAssignments: extras,
   };
 }
 
@@ -176,9 +208,9 @@ export function ProjectTasksPanel({
     }
   }
 
-  async function persistTask(
+  async function persistDraft(
     task: ProjectTask,
-    overrides: Partial<ProjectTaskDraft>,
+    draft: ProjectTaskDraft,
     message: string | null,
   ): Promise<boolean> {
     if (busyTaskId !== null) {
@@ -188,11 +220,7 @@ export function ProjectTasksPanel({
     setListError(null);
     setStatusMessage(null);
     try {
-      const updated = await updateProjectTaskRequest(
-        project.id,
-        task.id,
-        draftFromTask(task, overrides),
-      );
+      const updated = await updateProjectTaskRequest(project.id, task.id, draft);
       onProjectChange(updated);
       if (message) {
         setStatusMessage(message);
@@ -208,6 +236,22 @@ export function ProjectTasksPanel({
     } finally {
       setBusyTaskId(null);
     }
+  }
+
+  async function persistTask(
+    task: ProjectTask,
+    overrides: Partial<ProjectTaskDraft>,
+    message: string | null,
+  ): Promise<boolean> {
+    return persistDraft(task, draftFromTask(task, overrides), message);
+  }
+
+  async function persistAssignments(
+    task: ProjectTask,
+    assignments: ProjectTaskAssignment[],
+    message: string,
+  ): Promise<boolean> {
+    return persistDraft(task, draftFromAssignments(task, assignments), message);
   }
 
   async function handleRemove(task: ProjectTask) {
@@ -546,11 +590,28 @@ export function ProjectTasksPanel({
           <ul className="task-list" aria-label="Project tasks">
             {visibleTasks.map((task) => {
               const done = task.status === "done";
-              const assignments = projectTaskAssignments(task).map((entry) => ({
-                key: `${entry.personId ?? "nobody"}:${entry.roleId ?? "norole"}`,
+              const taskAssignments = projectTaskAssignments(task);
+              const assignedPersonIds = new Set(
+                taskAssignments
+                  .map((entry) => entry.personId)
+                  .filter((personId): personId is string => personId !== null),
+              );
+              const assignments = taskAssignments.map((entry) => ({
+                roleId: entry.roleId,
+                personId: entry.personId,
                 person: entry.personId ? personById.get(entry.personId) : undefined,
                 role: entry.roleId ? roleById.get(entry.roleId) : undefined,
               }));
+              const countUnit = assignments.every((entry) => entry.personId !== null)
+                ? assignments.length === 1
+                  ? "person"
+                  : "people"
+                : assignments.length === 1
+                  ? "assignment"
+                  : "assignments";
+              const availablePeople = people.filter(
+                (person) => !assignedPersonIds.has(person.id),
+              );
               return (
                 <li key={task.id} className={`card task-card${done ? " task-card--done" : ""}`}>
                   <div className="task-card__head">
@@ -623,77 +684,155 @@ export function ProjectTasksPanel({
                     </div>
                   </dl>
 
-                  {assignments.length > 0 && (
-                    <ul
-                      className="project-task__people"
-                      aria-label={`People assigned to ${task.title}`}
-                    >
-                      {assignments.map((assignment) => (
-                        <li key={assignment.key} className="project-task__person">
-                          {assignment.person && (
-                            <Avatar name={assignment.person.name} size="sm" />
-                          )}
-                          <span className="project-task__person-name">
-                            {assignment.person
-                              ? assignment.person.name
-                              : "Assigned person is no longer in People."}
-                          </span>
-                          {assignment.role && (
-                            <span className="role-chip">{assignment.role.title}</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <div className="project-task__assignments">
+                    <div className="project-task__assignments-head">
+                      <span className="project-task__assignments-label">Assigned</span>
+                      <span className="project-task__assignments-count">
+                        {assignments.length} {countUnit}
+                      </span>
+                    </div>
 
-                  <div className="project-task__assign">
-                    <div className="field">
-                      <label htmlFor={`task-role-${task.id}`}>Role</label>
-                      <select
-                        id={`task-role-${task.id}`}
-                        value={task.roleId ?? ""}
-                        disabled={busyTaskId !== null || project.roles.length === 0}
-                        onChange={(event) =>
-                          void persistTask(
-                            task,
-                            { roleId: event.target.value === "" ? null : event.target.value },
-                            `${task.title} role updated.`,
-                          )
-                        }
+                    {assignments.length === 0 ? (
+                      <p className="project-task__unassigned">Nobody assigned yet.</p>
+                    ) : (
+                      <ul
+                        className="project-task__people"
+                        aria-label={`People assigned to ${task.title}`}
                       >
-                        <option value="">No role</option>
-                        {project.roles.map((entry) => (
-                          <option key={entry.id} value={entry.id}>
-                            {entry.title}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label htmlFor={`task-assignee-${task.id}`}>Assigned to</label>
-                      <select
-                        id={`task-assignee-${task.id}`}
-                        value={task.assigneeId ?? ""}
-                        disabled={busyTaskId !== null || people.length === 0}
-                        onChange={(event) =>
-                          void persistTask(
-                            task,
-                            {
-                              assigneeId:
-                                event.target.value === "" ? null : event.target.value,
-                            },
-                            `${task.title} assignment updated.`,
-                          )
+                        {assignments.map((assignment, index) => {
+                          const rowNumber = index + 1;
+                          const removeLabel =
+                            assignment.person?.name ??
+                            assignment.role?.title ??
+                            `assignment ${rowNumber}`;
+                          return (
+                            <li key={index} className="project-task__person">
+                              {assignment.person ? (
+                                <Avatar name={assignment.person.name} size="sm" />
+                              ) : (
+                                <span className="project-task__person-empty" aria-hidden="true">
+                                  ?
+                                </span>
+                              )}
+                              <select
+                                className="project-task__person-select"
+                                aria-label={`Person for ${task.title} assignment ${rowNumber}`}
+                                value={assignment.personId ?? ""}
+                                disabled={busyTaskId !== null}
+                                onChange={(event) => {
+                                  const nextPersonId =
+                                    event.target.value === "" ? null : event.target.value;
+                                  void persistAssignments(
+                                    task,
+                                    taskAssignments.map((entry, entryIndex) =>
+                                      entryIndex === index
+                                        ? { ...entry, personId: nextPersonId }
+                                        : entry,
+                                    ),
+                                    `${task.title} assignments updated.`,
+                                  );
+                                }}
+                              >
+                                <option value="">No person</option>
+                                {assignment.personId && !assignment.person && (
+                                  <option value={assignment.personId}>
+                                    Missing person
+                                  </option>
+                                )}
+                                {people
+                                  .filter(
+                                    (person) =>
+                                      person.id === assignment.personId ||
+                                      !assignedPersonIds.has(person.id),
+                                  )
+                                  .map((person) => (
+                                    <option key={person.id} value={person.id}>
+                                      {person.name}
+                                    </option>
+                                  ))}
+                              </select>
+                              <select
+                                className="project-task__role-select"
+                                aria-label={`Role for ${task.title} assignment ${rowNumber}`}
+                                value={assignment.roleId ?? ""}
+                                disabled={busyTaskId !== null || project.roles.length === 0}
+                                onChange={(event) => {
+                                  const nextRoleId =
+                                    event.target.value === "" ? null : event.target.value;
+                                  void persistAssignments(
+                                    task,
+                                    taskAssignments.map((entry, entryIndex) =>
+                                      entryIndex === index
+                                        ? { ...entry, roleId: nextRoleId }
+                                        : entry,
+                                    ),
+                                    `${task.title} assignments updated.`,
+                                  );
+                                }}
+                              >
+                                <option value="">No role</option>
+                                {project.roles.map((role) => (
+                                  <option key={role.id} value={role.id}>
+                                    {role.title}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                className="project-task__remove-assignment"
+                                aria-label={`Remove ${removeLabel} from ${task.title}`}
+                                disabled={busyTaskId !== null}
+                                onClick={() => {
+                                  void persistAssignments(
+                                    task,
+                                    taskAssignments.filter(
+                                      (_entry, entryIndex) => entryIndex !== index,
+                                    ),
+                                    `${task.title} assignments updated.`,
+                                  );
+                                }}
+                              >
+                                <span aria-hidden="true">×</span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+
+                    <select
+                      className="project-task__add-person"
+                      aria-label={`Add person to ${task.title}`}
+                      value=""
+                      disabled={busyTaskId !== null || availablePeople.length === 0}
+                      onChange={(event) => {
+                        const personId = event.target.value;
+                        if (personId === "") {
+                          return;
                         }
-                      >
-                        <option value="">Unassigned</option>
-                        {people.map((person) => (
-                          <option key={person.id} value={person.id}>
-                            {person.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                        const role = project.roles.find(
+                          (entry) => entry.personId === personId,
+                        );
+                        void persistAssignments(
+                          task,
+                          [...taskAssignments, { personId, roleId: role?.id ?? null }],
+                          `${task.title} assignments updated.`,
+                        );
+                      }}
+                    >
+                      <option value="">
+                        {availablePeople.length === 0
+                          ? people.length === 0
+                            ? "No people in People"
+                            : "Everyone assigned"
+                          : "+ Add person"}
+                      </option>
+                      {availablePeople.map((person) => (
+                        <option key={person.id} value={person.id}>
+                          {person.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </li>
               );

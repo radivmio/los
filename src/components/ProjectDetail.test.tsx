@@ -428,6 +428,117 @@ describe("ProjectDetail", () => {
     expect(agenda).toHaveTextContent("Maya Okafor, Noah Silva");
   });
 
+  it("adds, edits, and removes multiple assignments from a task card", async () => {
+    const user = userEvent.setup();
+    const base = makeProject();
+    const projectWithRoles = makeProject({
+      roles: [
+        ...base.roles,
+        { id: "r2", title: "Engineer", notes: "Builds it", personId: "person2" },
+      ],
+    });
+    const withNoah = makeProject({
+      ...projectWithRoles,
+      tasks: projectWithRoles.tasks.map((task) =>
+        task.id === "t1"
+          ? {
+              ...task,
+              extraAssignments: [{ personId: "person2", roleId: "r2" }],
+            }
+          : task,
+      ),
+    });
+    const noahWithoutRole = makeProject({
+      ...withNoah,
+      tasks: withNoah.tasks.map((task) =>
+        task.id === "t1"
+          ? { ...task, extraAssignments: [{ personId: "person2", roleId: null }] }
+          : task,
+      ),
+    });
+    const noahOnly = makeProject({
+      ...noahWithoutRole,
+      tasks: noahWithoutRole.tasks.map((task) =>
+        task.id === "t1"
+          ? {
+              ...task,
+              roleId: null,
+              assigneeId: "person2",
+              extraAssignments: undefined,
+            }
+          : task,
+      ),
+    });
+    for (const task of noahOnly.tasks) {
+      if (task.id === "t1") {
+        delete task.extraAssignments;
+      }
+    }
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ project: withNoah }))
+      .mockResolvedValueOnce(Response.json({ project: noahWithoutRole }))
+      .mockResolvedValueOnce(Response.json({ project: noahOnly }));
+
+    renderDetail(projectWithRoles);
+
+    const addPerson = screen.getByLabelText("Add person to Draft plan");
+    expect(
+      within(addPerson).queryByRole("option", { name: "Maya Okafor" }),
+    ).not.toBeInTheDocument();
+    await user.selectOptions(addPerson, "person2");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [addUrl, addInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(addUrl).toBe("/api/projects/p1/tasks/t1");
+    expect(addInit.method).toBe("PATCH");
+    expect(JSON.parse(String(addInit.body))).toMatchObject({
+      title: "Draft plan",
+      roleId: "r1",
+      assigneeId: "person1",
+      extraAssignments: [{ personId: "person2", roleId: "r2" }],
+    });
+    expect(await screen.findByText("Draft plan assignments updated.")).toBeInTheDocument();
+
+    const peopleList = await screen.findByRole("list", {
+      name: "People assigned to Draft plan",
+    });
+    expect(within(peopleList).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByLabelText("Person for Draft plan assignment 1")).toHaveValue(
+      "person1",
+    );
+    expect(screen.getByLabelText("Role for Draft plan assignment 1")).toHaveValue("r1");
+    expect(screen.getByLabelText("Person for Draft plan assignment 2")).toHaveValue(
+      "person2",
+    );
+    const secondRole = screen.getByLabelText("Role for Draft plan assignment 2");
+    expect(secondRole).toHaveValue("r2");
+    expect(
+      within(addPerson).getByRole("option", { name: "Everyone assigned" }),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(secondRole, "");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const [, roleInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(JSON.parse(String(roleInit.body))).toMatchObject({
+      roleId: "r1",
+      assigneeId: "person1",
+      extraAssignments: [{ personId: "person2", roleId: null }],
+    });
+
+    await user.click(screen.getByRole("button", { name: "Remove Maya Okafor from Draft plan" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const [, removeInit] = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(JSON.parse(String(removeInit.body))).toMatchObject({
+      roleId: null,
+      assigneeId: "person2",
+      extraAssignments: [],
+    });
+    expect(await screen.findByText("Draft plan assignments updated.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Person for Draft plan assignment 1")).toHaveValue(
+      "person2",
+    );
+    expect(screen.getByLabelText("Role for Draft plan assignment 1")).toHaveValue("");
+  });
+
   it("toggles a task done, removes a task, and handles calendar entries", async () => {
     const user = userEvent.setup();
     const project = makeProject();
