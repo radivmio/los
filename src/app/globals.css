@@ -2266,47 +2266,168 @@ ul {
 
 .calendar-agenda__list {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   margin-top: 16px;
   list-style: none;
 }
 
 .calendar-agenda__item {
+  --agenda-accent: var(--ink-faint);
+  --agenda-tint: var(--surface-muted);
   display: grid;
-  gap: 8px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  gap: 0;
+  padding: 12px 14px 13px;
+  border: 2px solid var(--ink);
+  border-left: 7px solid var(--agenda-accent);
+  border-radius: 12px;
+  background: var(--agenda-tint);
+  box-shadow: var(--shadow-sm);
+  transition:
+    box-shadow 0.12s ease,
+    transform 0.12s ease;
+}
+
+.calendar-agenda__item:hover {
+  box-shadow: var(--shadow-hard);
+  transform: translate(-1px, -1px);
+}
+
+.calendar-agenda__item--low {
+  --agenda-accent: #1f7a5c;
+  --agenda-tint: #e3f4ee;
+}
+
+.calendar-agenda__item--medium {
+  --agenda-accent: #b37e12;
+  --agenda-tint: #fff4d8;
+}
+
+.calendar-agenda__item--high {
+  --agenda-accent: #c92a5a;
+  --agenda-tint: #ffe4eb;
+}
+
+.calendar-agenda__item--none {
+  --agenda-accent: var(--ink-faint);
+  --agenda-tint: var(--surface-muted);
+}
+
+.calendar-agenda__item--done {
+  background: var(--surface-muted);
+  box-shadow: 1px 1px 0 var(--ink);
 }
 
 .calendar-agenda__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
 }
 
+.calendar-agenda__title,
 .calendar-agenda__head h3 {
-  font-size: 14.5px;
-  font-weight: 640;
-  line-height: 1.35;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 680;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
+.calendar-agenda__title--done {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--ink-faint);
+}
+
+.calendar-agenda__section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1.5px dashed rgba(25, 19, 51, 0.22);
+}
+
+.calendar-agenda__section--tags,
+.calendar-agenda__section--meta {
+  display: block;
+}
+
+.calendar-agenda__section--action {
+  justify-content: flex-end;
+}
+
+.calendar-agenda__item--done .calendar-agenda__section {
+  opacity: 0.68;
+}
+
 .calendar-agenda__meta {
-  padding-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+
+.calendar-agenda__meta-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid rgba(25, 19, 51, 0.18);
+  border-radius: 8px;
+  background: rgba(251, 250, 255, 0.72);
+}
+
+.calendar-agenda__meta-item dt {
+  font-size: 10px;
+  font-weight: 680;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.calendar-agenda__meta-item dd {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.calendar-agenda__meta-item dd .energy-badge {
+  padding: 1px 7px;
+  font-size: 11.5px;
 }
 
 .calendar-agenda__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   width: fit-content;
+  padding: 6px 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
   font-size: 12.5px;
-  font-weight: 650;
-  color: var(--accent-strong);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  font-weight: 680;
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease,
+    box-shadow 0.12s ease,
+    transform 0.12s ease;
 }
 
 .calendar-agenda__link:hover {
-  color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: translate(-1px, -1px);
 }
 
 /* Settings + archived features */
@@ -2847,7 +2968,8 @@ ul {
 }
 
 .person-card:hover,
-.person-card:focus-within {
+.person-card:focus-within,
+.sticky-note:hover {
   box-shadow: var(--shadow-hard-lg);
   transform: translate(-2px, -2px);
 }
@@ -2857,7 +2979,8 @@ ul {
   transform: translate(-2px, -2px);
 }
 
-.site-card {
+.site-card,
+.sticky-note {
   transition:
     box-shadow 0.12s ease,
     transform 0.12s ease;
@@ -3368,10 +3491,6 @@ ul {
 .calendar-agenda {
   border: 2px solid var(--ink);
   box-shadow: var(--shadow-hard);
-}
-
-.calendar-agenda__link:hover {
-  color: var(--accent-strong);
 }
 
 /* Settings + archived banner */

@@ -10,6 +10,7 @@ import {
   type WorkspaceSettings,
 } from "@/lib/domain/settings";
 import { formatDate } from "@/lib/format";
+import { useWorkspaceSettings } from "./WorkspaceSettingsProvider";
 
 interface SettingsClientProps {
   initialSettings: WorkspaceSettings;
@@ -23,6 +24,7 @@ function isHidden(hiddenFeatures: FeatureId[], id: FeatureId): boolean {
 
 export function SettingsClient({ initialSettings }: SettingsClientProps) {
   const router = useRouter();
+  const workspaceSettings = useWorkspaceSettings();
   const [settings, setSettings] = useState<WorkspaceSettings>(() => ({
     hiddenFeatures: [...initialSettings.hiddenFeatures],
     featureOrder: orderFeatures(initialSettings.featureOrder),
@@ -59,6 +61,10 @@ export function SettingsClient({ initialSettings }: SettingsClientProps) {
         hiddenFeatures: [...saved.hiddenFeatures],
         featureOrder: orderFeatures(saved.featureOrder),
         updatedAt: saved.updatedAt,
+      });
+      workspaceSettings?.applySettings({
+        hiddenFeatures: saved.hiddenFeatures,
+        featureOrder: saved.featureOrder,
       });
       setStatusMessage(message);
       router.refresh();

@@ -204,51 +204,78 @@ export function CalendarClient({ initialTasks, todayKey, initialMonth }: Calenda
 
           {selectedEntries.length > 0 && (
             <ul className="calendar-agenda__list" aria-label={`Entries for ${selectedDate}`}>
-              {selectedEntries.map((entry) => (
-                <li key={entry.id} className="calendar-agenda__item">
-                  <div className="calendar-agenda__head">
-                    <h3>{entry.title}</h3>
-                    <span className="calendar-agenda__chips">
-                      {entry.status === "done" && (
-                        <span className="status-chip status-chip--visible">Done</span>
-                      )}
-                      <span className="role-chip">{entry.sourceLabel}</span>
-                    </span>
-                  </div>
-                  {entry.tags && entry.tags.length > 0 && (
-                    <div className="tag-list" aria-label={`Tags for ${entry.title}`}>
-                      {entry.tags.map((tag) => (
-                        <span key={tag} className="tag-chip">
-                          #{tag}
-                        </span>
-                      ))}
+              {selectedEntries.map((entry) => {
+                const done = entry.status === "done";
+                const energyTone = entry.energy ?? "none";
+                const hasMeta = entry.timeMinutes !== undefined || entry.energy !== undefined;
+                return (
+                  <li
+                    key={entry.id}
+                    className={`calendar-agenda__item calendar-agenda__item--${energyTone}${
+                      done ? " calendar-agenda__item--done" : ""
+                    }`}
+                  >
+                    <div className="calendar-agenda__head">
+                      <h3
+                        className={`calendar-agenda__title${
+                          done ? " calendar-agenda__title--done" : ""
+                        }`}
+                      >
+                        {entry.title}
+                      </h3>
+                      <span className="calendar-agenda__chips">
+                        {done && (
+                          <span className="status-chip status-chip--visible">Done</span>
+                        )}
+                        <span className="role-chip">{entry.sourceLabel}</span>
+                      </span>
                     </div>
-                  )}
-                  <dl className="task-meta calendar-agenda__meta">
-                    {entry.timeMinutes !== undefined && (
-                      <div className="task-meta__item">
-                        <dt>Time</dt>
-                        <dd>{formatDuration(entry.timeMinutes)}</dd>
+                    {entry.tags && entry.tags.length > 0 && (
+                      <div className="calendar-agenda__section calendar-agenda__section--tags">
+                        <div className="tag-list" aria-label={`Tags for ${entry.title}`}>
+                          {entry.tags.map((tag) => (
+                            <span key={tag} className="tag-chip">
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     )}
-                    {entry.energy && (
-                      <div className="task-meta__item">
-                        <dt>Energy</dt>
-                        <dd>
-                          <span className={`energy-badge energy-badge--${entry.energy}`}>
-                            {ENERGY_LABELS[entry.energy]}
-                          </span>
-                        </dd>
+                    {hasMeta && (
+                      <div className="calendar-agenda__section calendar-agenda__section--meta">
+                        <dl className="calendar-agenda__meta">
+                          {entry.timeMinutes !== undefined && (
+                            <div className="calendar-agenda__meta-item">
+                              <dt>Time</dt>
+                              <dd>{formatDuration(entry.timeMinutes)}</dd>
+                            </div>
+                          )}
+                          {entry.energy && (
+                            <div className="calendar-agenda__meta-item">
+                              <dt>Energy</dt>
+                              <dd>
+                                <span
+                                  className={`energy-badge energy-badge--${entry.energy}`}
+                                >
+                                  {ENERGY_LABELS[entry.energy]}
+                                </span>
+                              </dd>
+                            </div>
+                          )}
+                        </dl>
                       </div>
                     )}
-                  </dl>
-                  {entry.href && (
-                    <Link href={entry.href} className="calendar-agenda__link">
-                      Open in Tasks
-                    </Link>
-                  )}
-                </li>
-              ))}
+                    {entry.href && (
+                      <div className="calendar-agenda__section calendar-agenda__section--action">
+                        <Link href={entry.href} className="calendar-agenda__link">
+                          Open in Tasks
+                          <span aria-hidden="true">→</span>
+                        </Link>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </aside>

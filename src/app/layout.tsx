@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import { ArchivedFeatureBanner } from "@/components/ArchivedFeatureBanner";
 import { Sidebar } from "@/components/Sidebar";
+import { WorkspaceSettingsProvider } from "@/components/WorkspaceSettingsProvider";
 import { DEFAULT_WORKSPACE_SETTINGS } from "@/lib/domain/settings";
 import { getCurrentBranch, getCurrentCommit } from "@/lib/git-commit";
 import { getWorkspaceSettings } from "@/lib/services/settings-service";
@@ -50,18 +51,23 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${bricolage.variable} ${instrumentSans.variable}`}>
       <body>
-        <div className="app-shell">
-          <Sidebar
-            hiddenFeatures={hiddenFeatures}
-            featureOrder={featureOrder}
-            branch={getCurrentBranch()}
-            commit={getCurrentCommit()}
-          />
-          <main className="app-main">
-            <ArchivedFeatureBanner hiddenFeatures={hiddenFeatures} />
-            {children}
-          </main>
-        </div>
+        <WorkspaceSettingsProvider
+          hiddenFeatures={hiddenFeatures}
+          featureOrder={featureOrder}
+        >
+          <div className="app-shell">
+            <Sidebar
+              hiddenFeatures={hiddenFeatures}
+              featureOrder={featureOrder}
+              branch={getCurrentBranch()}
+              commit={getCurrentCommit()}
+            />
+            <main className="app-main">
+              <ArchivedFeatureBanner hiddenFeatures={hiddenFeatures} />
+              {children}
+            </main>
+          </div>
+        </WorkspaceSettingsProvider>
       </body>
     </html>
   );

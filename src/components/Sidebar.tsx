@@ -9,6 +9,7 @@ import {
   type FeatureDefinition,
   type FeatureId,
 } from "@/lib/domain/settings";
+import { useWorkspaceSettings } from "./WorkspaceSettingsProvider";
 
 interface SidebarProps {
   hiddenFeatures?: FeatureId[];
@@ -86,12 +87,15 @@ export function Sidebar({
   commit = "unknown",
 }: SidebarProps) {
   const pathname = usePathname();
+  const workspaceSettings = useWorkspaceSettings();
+  const activeHiddenFeatures = workspaceSettings?.hiddenFeatures ?? hiddenFeatures;
+  const activeFeatureOrder = workspaceSettings?.featureOrder ?? featureOrder;
   const settingsActive = pathname === "/settings" || pathname.startsWith("/settings/");
-  const orderedIds = orderFeatures(featureOrder);
+  const orderedIds = orderFeatures(activeFeatureOrder);
   const orderedFeatures = orderedIds
     .map((id) => FEATURES.find((feature) => feature.id === id))
     .filter((feature): feature is FeatureDefinition => feature !== undefined)
-    .filter((feature) => !hiddenFeatures.includes(feature.id));
+    .filter((feature) => !activeHiddenFeatures.includes(feature.id));
 
   return (
     <aside className="sidebar">

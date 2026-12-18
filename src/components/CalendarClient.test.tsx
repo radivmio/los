@@ -112,6 +112,22 @@ describe("CalendarClient", () => {
     expect(items[1]).toHaveTextContent("High");
     const links = within(agenda).getAllByRole("link", { name: "Open in Tasks" });
     expect(links[0]).toHaveAttribute("href", "/tasks");
+
+    const firstSections = items[0].querySelectorAll(".calendar-agenda__section");
+    expect(
+      [...firstSections].map((section) => section.className),
+    ).toEqual([
+      "calendar-agenda__section calendar-agenda__section--tags",
+      "calendar-agenda__section calendar-agenda__section--meta",
+      "calendar-agenda__section calendar-agenda__section--action",
+    ]);
+    expect(firstSections[0]).toHaveTextContent("#admin");
+    expect(firstSections[1]).toHaveTextContent("Time");
+    expect(firstSections[1]).toHaveTextContent("30m");
+    expect(firstSections[1]).toHaveTextContent("Energy");
+    expect(firstSections[1]).toHaveTextContent("Medium");
+    expect(items[0]).toHaveClass("calendar-agenda__item--medium");
+    expect(items[1]).toHaveClass("calendar-agenda__item--high");
   });
 
   it("starts on today and shows the empty state for a day with no tasks", () => {
@@ -198,5 +214,16 @@ describe("CalendarClient", () => {
     expect(items[0]).toHaveTextContent("Call the bank");
     expect(items[0]).toHaveTextContent("Done");
     expect(items[1]).not.toHaveTextContent("Done");
+
+    const doneTitle = items[0].querySelector(".calendar-agenda__title");
+    expect(doneTitle).not.toBeNull();
+    expect(doneTitle).toHaveClass("calendar-agenda__title--done");
+    expect(items[0]).toHaveClass("calendar-agenda__item--done");
+    const openTitle = items[1].querySelector(".calendar-agenda__title");
+    expect(openTitle).not.toHaveClass("calendar-agenda__title--done");
+    expect(items[1]).not.toHaveClass("calendar-agenda__item--done");
+    expect(
+      within(day).getByText("Call the bank", { selector: ".calendar-entry" }),
+    ).toHaveClass("calendar-entry--done");
   });
 });

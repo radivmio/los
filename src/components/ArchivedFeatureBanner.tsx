@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { featureForPath, type FeatureId } from "@/lib/domain/settings";
+import { useWorkspaceSettings } from "./WorkspaceSettingsProvider";
 
 interface ArchivedFeatureBannerProps {
   hiddenFeatures: FeatureId[];
@@ -10,8 +11,10 @@ interface ArchivedFeatureBannerProps {
 
 export function ArchivedFeatureBanner({ hiddenFeatures }: ArchivedFeatureBannerProps) {
   const pathname = usePathname();
+  const workspaceSettings = useWorkspaceSettings();
+  const activeHiddenFeatures = workspaceSettings?.hiddenFeatures ?? hiddenFeatures;
   const feature = featureForPath(pathname);
-  if (!feature || !hiddenFeatures.includes(feature.id)) {
+  if (!feature || !activeHiddenFeatures.includes(feature.id)) {
     return null;
   }
 

@@ -69,3 +69,33 @@ describe("responsive layout", () => {
     expect(css).toContain(".nav__item-label {\n    display: inline;\n  }");
   });
 });
+
+describe("calendar agenda + sticky note cards", () => {
+  it("gives each agenda task its own energy-toned card with section dividers", () => {
+    expect(css).toContain(".calendar-agenda__item--low {");
+    expect(css).toContain(".calendar-agenda__item--medium {");
+    expect(css).toContain(".calendar-agenda__item--high {");
+    expect(css).toContain(".calendar-agenda__item--none {");
+    expect(css).toContain(".calendar-agenda__section {");
+    expect(css).toContain(".calendar-agenda__section--tags,");
+    expect(css).toContain(".calendar-agenda__section--action {");
+    expect(css).toContain(".calendar-agenda__meta-item {");
+  });
+
+  it("crosses out done agenda titles like the calendar grid", () => {
+    expect(css).toContain(".calendar-agenda__title--done {");
+    expect(css).toMatch(
+      /\.calendar-agenda__title--done \{[\s\S]*?text-decoration: line-through;/,
+    );
+    expect(css).toMatch(/\.calendar-entry--done \{[\s\S]*?text-decoration: line-through;/);
+  });
+
+  it("lifts sticky notes on hover like the other cards", () => {
+    expect(css).toContain(
+      ".person-card:hover,\n.person-card:focus-within,\n.sticky-note:hover {\n  box-shadow: var(--shadow-hard-lg);\n  transform: translate(-2px, -2px);\n}",
+    );
+    expect(css).toContain(
+      ".site-card,\n.sticky-note {\n  transition:\n    box-shadow 0.12s ease,\n    transform 0.12s ease;\n}",
+    );
+  });
+});
