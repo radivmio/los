@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type FormEvent } from "react";
+import { addProjectTaskRequest } from "@/lib/client/projects-api";
 import {
   ApiError,
   createTaskRequest,
@@ -8,6 +10,8 @@ import {
   updateTaskRequest,
 } from "@/lib/client/tasks-api";
 import { ValidationError } from "@/lib/domain/errors";
+import type { Person } from "@/lib/domain/person";
+import type { Project } from "@/lib/domain/project";
 import {
   ENERGY_LABELS,
   ENERGY_LEVELS,
@@ -19,6 +23,7 @@ import {
   parseTaskDraft,
   type EnergyLevel,
   type Task,
+  type TaskDraft,
   type TaskStatus,
 } from "@/lib/domain/task";
 import { formatDate, formatDuration } from "@/lib/format";
@@ -26,7 +31,33 @@ import { ConfirmDialog } from "./ConfirmDialog";
 
 interface TasksClientProps {
   initialTasks: Task[];
+  projects?: Project[];
+  people?: Person[];
 }
+
+interface TaskEditState {
+  taskId: string;
+  title: string;
+  tags: string;
+  timeMinutes: string;
+  energy: EnergyLevel | "";
+  dueDate: string;
+  projectId: string;
+  roleId: string;
+  assigneeId: string;
+  errors: Record<string, string>;
+  formError: string | null;
+}
+
+const EDITABLE_FIELDS = new Set([
+  "title",
+  "tags",
+  "timeMinutes",
+  "energy",
+  "dueDate",
+  "roleId",
+  "assigneeId",
+]);
 
 type StatusFilter = "all" | TaskStatus;
 
@@ -34,7 +65,12 @@ function sortTasks(tasks: Task[]): Task[] {
   return [...tasks].sort(compareTasksByDueDate);
 }
 
-export function TasksClient({ initialTasks }: TasksClientProps) {
+export function TasksClient({
+  initialTasks,
+  projects = [],
+  people = [],
+}: TasksClientProps) {
+  const router = useRouter();
   const [tasks, setTasks] = useState<Task[]>(() => sortTasks(initialTasks));
   const [title, setTitle] = useState("");
   const [tagsInput, setTagsInput] = useState("");
@@ -52,6 +88,8 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [editing, setEditing] = useState<TaskEditState | null>(null);
+  const [savingTaskId, setSavingTaskId] = useState<string | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
   const openCount = tasks.filter((task) => task.status === "open").length;
@@ -92,6 +130,177 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
       delete next[field];
       return next;
     });
+  }
+
+  function startEditing(task: Task) {
+    if (savingTaskId !== null) {
+      return;
+    }
+    setStatusMessage(null);
+    setRemoveError(null);
+    setEditing({
+      taskId: task.id,
+      title: task.title,
+      tags: task.tags.join(", "),
+      timeMinutes: String(task.timeMinutes),
+      energy: task.energy,
+      dueDate: task.dueDate,
+      projectId: "",
+      roleId: "",
+      assigneeId: "",
+      errors: {},
+      formError: null,
+    });
+  }
+
+  function updateEditField<K extends keyof TaskEditState>(
+    field: K,
+    value: TaskEditState[K],
+  ) {
+    setEditing((current) => {
+      if (!current) {
+        return current;
+      }
+      const errors = { ...current.errors };
+      delete errors[field as string];
+      return { ...current, [field]: value, errors, formError: null };
+    });
+  }
+
+  function handleEditProjectChange(projectId: string) {
+    setEditing((current) => {
+      if (!current) {
+        return current;
+      }
+      const errors = { ...current.errors };
+      delete errors.roleId;
+      return { ...current, projectId, roleId: "", errors, formError: null };
+    });
+  }
+
+  function handleEditRoleChange(roleId: string) {
+    setEditing((current) => {
+      if (!current) {
+        return current;
+      }
+      const selectedProject =
+        current.projectId === ""
+          ? undefined
+          : projects.find((project) => project.id === current.projectId);
+      const role = selectedProject?.roles.find((entry) => entry.id === roleId);
+      const errors = { ...current.errors };
+      delete errors.roleId;
+      return {
+        ...current,
+        roleId,
+        assigneeId:
+          current.assigneeId === "" && role?.personId ? role.personId : current.assigneeId,
+        errors,
+        formError: null,
+      };
+    });
+  }
+
+  function applyEditApiError(taskId: string, error: ApiError) {
+    const fieldErrors: Record<string, string> = {};
+    let otherError: string | null = null;
+    for (const [field, message] of Object.entries(error.fields)) {
+      if (EDITABLE_FIELDS.has(field)) {
+        fieldErrors[field] = message;
+      } else if (otherError === null) {
+        otherError = message;
+      }
+    }
+    setEditing((current) =>
+      current && current.taskId === taskId
+        ? {
+            ...current,
+            errors: fieldErrors,
+            formError:
+              Object.keys(error.fields).length === 0 ? error.message : otherError,
+          }
+        : current,
+    );
+  }
+
+  async function handleEditSubmit(event: FormEvent<HTMLFormElement>, task: Task) {
+    event.preventDefault();
+    if (!editing || editing.taskId !== task.id || savingTaskId !== null) {
+      return;
+    }
+    const current = editing;
+    const trimmedTime = current.timeMinutes.trim();
+    let draft: TaskDraft;
+    try {
+      draft = parseTaskDraft({
+        title: current.title,
+        tags: current.tags,
+        timeMinutes: trimmedTime === "" ? undefined : Number(trimmedTime),
+        energy: current.energy,
+        dueDate: current.dueDate,
+        status: task.status,
+      });
+    } catch (error) {
+      if (error instanceof ValidationError) {
+        setEditing({ ...current, errors: error.fields, formError: null });
+        return;
+      }
+      throw error;
+    }
+
+    const targetProject =
+      current.projectId === ""
+        ? null
+        : projects.find((project) => project.id === current.projectId) ?? null;
+    if (current.projectId !== "" && !targetProject) {
+      setEditing({
+        ...current,
+        errors: {},
+        formError: "Choose a project from this list.",
+      });
+      return;
+    }
+
+    setSavingTaskId(task.id);
+    setRemoveError(null);
+    setStatusMessage(null);
+    try {
+      if (targetProject) {
+        await addProjectTaskRequest(targetProject.id, {
+          ...draft,
+          roleId: current.roleId === "" ? null : current.roleId,
+          assigneeId: current.assigneeId === "" ? null : current.assigneeId,
+          fromTaskId: task.id,
+        });
+        setTasks((previous) => previous.filter((entry) => entry.id !== task.id));
+        setEditing(null);
+        setStatusMessage(`${draft.title} moved to ${targetProject.name}.`);
+        router.refresh();
+      } else {
+        const updated = await updateTaskRequest(task.id, draft);
+        setTasks((previous) =>
+          sortTasks(previous.map((entry) => (entry.id === task.id ? updated : entry))),
+        );
+        setEditing(null);
+        setStatusMessage(`${updated.title} updated.`);
+      }
+    } catch (error) {
+      if (error instanceof ApiError) {
+        applyEditApiError(task.id, error);
+      } else {
+        setEditing((currentEdit) =>
+          currentEdit && currentEdit.taskId === task.id
+            ? {
+                ...currentEdit,
+                errors: {},
+                formError: "Could not save this task. Try again.",
+              }
+            : currentEdit,
+        );
+      }
+    } finally {
+      setSavingTaskId(null);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -497,73 +706,319 @@ export function TasksClient({ initialTasks }: TasksClientProps) {
             <ul className="task-list" aria-label="Inbox tasks">
               {filteredTasks.map((task) => {
                 const done = task.status === "done";
+                const isEditing = editing?.taskId === task.id;
+                const editingProject =
+                  isEditing && editing && editing.projectId !== ""
+                    ? projects.find((project) => project.id === editing.projectId) ?? null
+                    : null;
+                const busySaving = savingTaskId === task.id;
                 return (
                 <li
                   key={task.id}
-                  className={`card task-card${done ? " task-card--done" : ""}`}
+                  className={`card task-card${done ? " task-card--done" : ""}${
+                    isEditing ? " task-card--editing" : ""
+                  }`}
                 >
-                  <div className="task-card__head">
-                    <div className="task-card__title-row">
-                      <button
-                        type="button"
-                        className="task-check"
-                        onClick={() => handleToggleStatus(task)}
-                        disabled={togglingId !== null}
-                        aria-pressed={done}
-                        aria-label={
-                          done ? `Mark ${task.title} as open` : `Mark ${task.title} as done`
-                        }
-                      >
-                        <span className="task-check__box" aria-hidden="true">
-                          {done ? "✓" : ""}
-                        </span>
-                      </button>
-                      <h3 className="task-card__title">{task.title}</h3>
-                      {done && (
-                        <span className="status-chip status-chip--archived">Done</span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-ghost--danger btn-sm"
-                      onClick={() => {
-                        setConfirmError(null);
-                        setStatusMessage(null);
-                        setConfirmingRemove(task);
-                      }}
-                      disabled={removingId === task.id}
-                      aria-label={`Remove ${task.title}`}
+                  {isEditing && editing ? (
+                    <form
+                      className="task-edit"
+                      aria-label={`Edit ${task.title}`}
+                      onSubmit={(event) => void handleEditSubmit(event, task)}
+                      noValidate
                     >
-                      {removingId === task.id ? "Removing…" : "Remove"}
-                    </button>
-                  </div>
+                      <div className="task-edit__grid">
+                        <div className="field task-edit__wide">
+                          <label htmlFor={`edit-task-title-${task.id}`}>Title</label>
+                          <input
+                            id={`edit-task-title-${task.id}`}
+                            name="title"
+                            type="text"
+                            value={editing.title}
+                            onChange={(event) => updateEditField("title", event.target.value)}
+                            autoComplete="off"
+                            maxLength={TASK_TITLE_MAX_LENGTH}
+                            disabled={busySaving}
+                            aria-invalid={Boolean(editing.errors.title)}
+                          />
+                          {editing.errors.title && (
+                            <p className="field-error">{editing.errors.title}</p>
+                          )}
+                        </div>
 
-                  <div className="tag-list" aria-label={`Tags for ${task.title}`}>
-                    {task.tags.map((tag) => (
-                      <span key={tag} className="tag-chip">
-                        #{tag}
-                      </span>
-                    ))}
-                  </div>
+                        <div className="field task-edit__wide">
+                          <label htmlFor={`edit-task-tags-${task.id}`}>Tags</label>
+                          <input
+                            id={`edit-task-tags-${task.id}`}
+                            name="tags"
+                            type="text"
+                            spellCheck={false}
+                            value={editing.tags}
+                            onChange={(event) => updateEditField("tags", event.target.value)}
+                            autoComplete="off"
+                            maxLength={TASK_TAG_MAX_LENGTH * 8}
+                            disabled={busySaving}
+                            aria-invalid={Boolean(editing.errors.tags)}
+                          />
+                          <p className="field__hint">Comma-separated, lowercase, up to 8 tags.</p>
+                          {editing.errors.tags && (
+                            <p className="field-error">{editing.errors.tags}</p>
+                          )}
+                        </div>
 
-                  <dl className="task-meta">
-                    <div className="task-meta__item">
-                      <dt>Due</dt>
-                      <dd>{formatDate(task.dueDate)}</dd>
-                    </div>
-                    <div className="task-meta__item">
-                      <dt>Time</dt>
-                      <dd>{formatDuration(task.timeMinutes)}</dd>
-                    </div>
-                    <div className="task-meta__item">
-                      <dt>Energy</dt>
-                      <dd>
-                        <span className={`energy-badge energy-badge--${task.energy}`}>
-                          {ENERGY_LABELS[task.energy]}
-                        </span>
-                      </dd>
-                    </div>
-                  </dl>
+                        <div className="field">
+                          <label htmlFor={`edit-task-time-${task.id}`}>
+                            Time needed (min)
+                          </label>
+                          <input
+                            id={`edit-task-time-${task.id}`}
+                            name="timeMinutes"
+                            type="number"
+                            inputMode="numeric"
+                            min={TASK_TIME_MINUTES_MIN}
+                            max={TASK_TIME_MINUTES_MAX}
+                            step={1}
+                            autoComplete="off"
+                            value={editing.timeMinutes}
+                            onChange={(event) =>
+                              updateEditField("timeMinutes", event.target.value)
+                            }
+                            disabled={busySaving}
+                            aria-invalid={Boolean(editing.errors.timeMinutes)}
+                          />
+                          {editing.errors.timeMinutes && (
+                            <p className="field-error">{editing.errors.timeMinutes}</p>
+                          )}
+                        </div>
+
+                        <div className="field">
+                          <label htmlFor={`edit-task-energy-${task.id}`}>Energy needed</label>
+                          <select
+                            id={`edit-task-energy-${task.id}`}
+                            name="energy"
+                            value={editing.energy}
+                            onChange={(event) =>
+                              updateEditField("energy", event.target.value as EnergyLevel | "")
+                            }
+                            disabled={busySaving}
+                            aria-invalid={Boolean(editing.errors.energy)}
+                          >
+                            <option value="" disabled>
+                              Choose…
+                            </option>
+                            {ENERGY_LEVELS.map((level) => (
+                              <option key={level} value={level}>
+                                {ENERGY_LABELS[level]}
+                              </option>
+                            ))}
+                          </select>
+                          {editing.errors.energy && (
+                            <p className="field-error">{editing.errors.energy}</p>
+                          )}
+                        </div>
+
+                        <div className="field">
+                          <label htmlFor={`edit-task-due-${task.id}`}>Due date</label>
+                          <input
+                            id={`edit-task-due-${task.id}`}
+                            name="dueDate"
+                            type="date"
+                            autoComplete="off"
+                            value={editing.dueDate}
+                            onChange={(event) => updateEditField("dueDate", event.target.value)}
+                            disabled={busySaving}
+                            aria-invalid={Boolean(editing.errors.dueDate)}
+                          />
+                          {editing.errors.dueDate && (
+                            <p className="field-error">{editing.errors.dueDate}</p>
+                          )}
+                        </div>
+
+                        <div className="field">
+                          <label htmlFor={`edit-task-project-${task.id}`}>Project</label>
+                          <select
+                            id={`edit-task-project-${task.id}`}
+                            name="projectId"
+                            value={editing.projectId}
+                            onChange={(event) => handleEditProjectChange(event.target.value)}
+                            disabled={busySaving || projects.length === 0}
+                          >
+                            <option value="">Keep in inbox</option>
+                            {projects.map((project) => (
+                              <option key={project.id} value={project.id}>
+                                {project.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {editingProject && (
+                          <>
+                            <div className="field">
+                              <label htmlFor={`edit-task-role-${task.id}`}>Role</label>
+                              <select
+                                id={`edit-task-role-${task.id}`}
+                                name="roleId"
+                                value={editing.roleId}
+                                onChange={(event) => handleEditRoleChange(event.target.value)}
+                                disabled={busySaving || editingProject.roles.length === 0}
+                                aria-invalid={Boolean(editing.errors.roleId)}
+                              >
+                                <option value="">No role</option>
+                                {editingProject.roles.map((role) => (
+                                  <option key={role.id} value={role.id}>
+                                    {role.title}
+                                  </option>
+                                ))}
+                              </select>
+                              {editing.errors.roleId && (
+                                <p className="field-error">{editing.errors.roleId}</p>
+                              )}
+                            </div>
+
+                            <div className="field">
+                              <label htmlFor={`edit-task-assignee-${task.id}`}>
+                                Assigned to
+                              </label>
+                              <select
+                                id={`edit-task-assignee-${task.id}`}
+                                name="assigneeId"
+                                value={editing.assigneeId}
+                                onChange={(event) =>
+                                  updateEditField("assigneeId", event.target.value)
+                                }
+                                disabled={busySaving || people.length === 0}
+                                aria-invalid={Boolean(editing.errors.assigneeId)}
+                              >
+                                <option value="">Unassigned</option>
+                                {people.map((person) => (
+                                  <option key={person.id} value={person.id}>
+                                    {person.name}
+                                  </option>
+                                ))}
+                              </select>
+                              {editing.errors.assigneeId && (
+                                <p className="field-error">{editing.errors.assigneeId}</p>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {projects.length === 0 && (
+                        <p className="field__hint">
+                          Create a project first to move this task out of Inbox.
+                        </p>
+                      )}
+
+                      {editingProject && (
+                        <p className="task-edit__project-note">
+                          Saving moves this task out of Inbox and onto {editingProject.name}.
+                        </p>
+                      )}
+
+                      {editing.formError && (
+                        <p className="form-alert" role="alert">
+                          {editing.formError}
+                        </p>
+                      )}
+
+                      <div className="task-edit__actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setEditing(null)}
+                          disabled={busySaving}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="btn btn-primary btn-sm"
+                          disabled={busySaving}
+                        >
+                          {busySaving ? "Saving…" : "Save task"}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="task-card__head">
+                        <div className="task-card__title-row">
+                          <button
+                            type="button"
+                            className="task-check"
+                            onClick={() => handleToggleStatus(task)}
+                            disabled={togglingId !== null || editing !== null}
+                            aria-pressed={done}
+                            aria-label={
+                              done
+                                ? `Mark ${task.title} as open`
+                                : `Mark ${task.title} as done`
+                            }
+                          >
+                            <span className="task-check__box" aria-hidden="true">
+                              {done ? "✓" : ""}
+                            </span>
+                          </button>
+                          <h3 className="task-card__title">{task.title}</h3>
+                          {done && (
+                            <span className="status-chip status-chip--archived">Done</span>
+                          )}
+                        </div>
+                        <div className="task-card__actions">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => startEditing(task)}
+                            disabled={savingTaskId !== null || removingId !== null}
+                            aria-label={`Edit ${task.title}`}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-ghost--danger btn-sm"
+                            onClick={() => {
+                              setConfirmError(null);
+                              setStatusMessage(null);
+                              setConfirmingRemove(task);
+                            }}
+                            disabled={removingId === task.id || editing !== null}
+                            aria-label={`Remove ${task.title}`}
+                          >
+                            {removingId === task.id ? "Removing…" : "Remove"}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="tag-list" aria-label={`Tags for ${task.title}`}>
+                        {task.tags.map((tag) => (
+                          <span key={tag} className="tag-chip">
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+
+                      <dl className="task-meta">
+                        <div className="task-meta__item">
+                          <dt>Due</dt>
+                          <dd>{formatDate(task.dueDate)}</dd>
+                        </div>
+                        <div className="task-meta__item">
+                          <dt>Time</dt>
+                          <dd>{formatDuration(task.timeMinutes)}</dd>
+                        </div>
+                        <div className="task-meta__item">
+                          <dt>Energy</dt>
+                          <dd>
+                            <span className={`energy-badge energy-badge--${task.energy}`}>
+                              {ENERGY_LABELS[task.energy]}
+                            </span>
+                          </dd>
+                        </div>
+                      </dl>
+                    </>
+                  )}
                 </li>
                 );
               })}

@@ -131,7 +131,11 @@ date.
 - **Project tasks** — title, tags, time needed, energy needed, due date, status
   (`open`/`done`), optional role, and optional assignee. The panel filters by status, lets
   each task's role/assignee be changed inline, sets/clears `completedAt` on done/open, and
-  confirms removals.
+  confirms removals. Inbox tasks can also be edited in place and moved onto a project from
+  the task card's Edit form: `POST /api/projects/:id/tasks` accepts `fromTaskId`, keeps the
+  task's id and `createdAt`, and removes it from Inbox in the same move.
+- **Roles and people** — each role card shows its assigned person once; reassignment is
+  handled from the role's Edit form.
 - **Project calendar** — reuses the shared calendar grid/agenda domain helpers and shows
   the project's tasks on their due dates with day selection and month navigation.
 - Roles and tasks are stored embedded in the project document and mutated through nested
@@ -156,7 +160,8 @@ Open http://localhost:3000.
   scored, every change saves automatically after a short pause (no Save button); the
   evaluation can still be cleared.
 - `/tasks` — task inbox: capture a task with title, tags, time needed, energy needed, and
-  due date; mark tasks done/open, filter by status, search, and remove tasks.
+  due date; edit a task in place, move it onto a project (with role and assignee) from the
+  same Edit form, mark tasks done/open, filter by status, search, and remove tasks.
 - `/notes` — sticky notes board: add, search, edit inline, and remove notes with the same
   tag rules as tasks; notes are sorted newest first.
 - `/projects` — projects list: start a project and search your projects.

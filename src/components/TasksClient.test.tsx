@@ -2,13 +2,21 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Person } from "@/lib/domain/person";
+import type { Project } from "@/lib/domain/project";
 import type { Task } from "@/lib/domain/task";
 import { TasksClient } from "./TasksClient";
 
 const fetchMock = vi.fn();
+const refresh = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh }),
+}));
 
 beforeEach(() => {
   fetchMock.mockReset();
+  refresh.mockReset();
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -22,6 +30,38 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     dueDate: "2026-12-20",
     status: "open",
     completedAt: null,
+    createdAt: "2026-12-17T09:00:00.000Z",
+    updatedAt: "2026-12-17T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function makePerson(id: string, name: string, role: string): Person {
+  return {
+    id,
+    name,
+    role,
+    createdAt: "2026-12-01T09:00:00.000Z",
+    updatedAt: "2026-12-01T09:00:00.000Z",
+    evaluation: null,
+  };
+}
+
+const people: Person[] = [
+  makePerson("person1", "Maya Okafor", "Designer"),
+  makePerson("person2", "Noah Silva", "Engineer"),
+];
+
+function makeProject(overrides: Partial<Project> = {}): Project {
+  return {
+    id: "p1",
+    name: "Website relaunch",
+    description: "New marketing site",
+    status: "active",
+    startDate: "2026-12-01",
+    dueDate: "2026-12-31",
+    roles: [{ id: "r1", title: "Lead", notes: "Runs the plan", personId: "person1" }],
+    tasks: [],
     createdAt: "2026-12-17T09:00:00.000Z",
     updatedAt: "2026-12-17T09:00:00.000Z",
     ...overrides,
@@ -368,5 +408,174 @@ describe("TasksClient", () => {
       "aria-pressed",
       "false",
     );
+  });
+
+  it("edits an inbox task in place and keeps its status", async () => {
+    const user = userEvent.setup();
+    const task = makeTask({
+      status: "done",
+      completedAt: "2026-12-17T10:00:00.000Z",
+    });
+    const updated = makeTask({
+      title: "Call the credit union",
+      tags: ["admin", "money"],
+      timeMinutes: 20,
+      energy: "low",
+      dueDate: "2026-12-22",
+      status: "done",
+      completedAt: "2026-12-17T10:00:00.000Z",
+    });
+    fetchMock.mockResolvedValueOnce(Response.json({ task: updated }));
+
+    render(
+      <TasksClient
+        initialTasks={[task]}
+        projects={[makeProject()]}
+        people={people}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Call the bank" }));
+    const form = within(screen.getByRole("form", { name: "Edit Call the bank" }));
+
+    await user.clear(form.getByLabelText("Title"));
+    await user.type(form.getByLabelText("Title"), "Call the credit union");
+    await user.clear(form.getByLabelText("Tags"));
+    await user.type(form.getByLabelText("Tags"), "admin, money");
+    await user.clear(form.getByLabelText("Time needed (min)"));
+    await user.type(form.getByLabelText("Time needed (min)"), "20");
+    await user.selectOptions(form.getByLabelText("Energy needed"), "low");
+    fireEvent.change(form.getByLabelText("Due date"), {
+      target: { value: "2026-12-22" },
+    });
+    await user.click(form.getByRole("button", { name: "Save task" }));
+
+    expect(await screen.findByText("Call the credit union updated.")).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/tasks/t1");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({
+      title: "Call the credit union",
+      tags: ["admin", "money"],
+      timeMinutes: 20,
+      energy: "low",
+      dueDate: "2026-12-22",
+      status: "done",
+    });
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Call the credit union" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Edit Call the bank" })).not.toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("moves an inbox task to a project with a role and assignee", async () => {
+    const user = userEvent.setup();
+    const task = makeTask({
+      title: "Draft plan",
+      tags: ["launch"],
+      timeMinutes: 45,
+      energy: "high",
+      dueDate: "2026-12-20",
+    });
+    const project = makeProject();
+    fetchMock.mockResolvedValueOnce(Response.json({ project }, { status: 201 }));
+
+    render(
+      <TasksClient
+        initialTasks={[task]}
+        projects={[project]}
+        people={people}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Draft plan" }));
+    const form = within(screen.getByRole("form", { name: "Edit Draft plan" }));
+
+    await user.selectOptions(form.getByLabelText("Project"), "p1");
+    expect(
+      form.getByText("Saving moves this task out of Inbox and onto Website relaunch."),
+    ).toBeInTheDocument();
+    await user.selectOptions(form.getByLabelText("Role"), "r1");
+    expect(form.getByLabelText("Assigned to")).toHaveValue("person1");
+    await user.click(form.getByRole("button", { name: "Save task" }));
+
+    expect(await screen.findByText("Draft plan moved to Website relaunch.")).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/projects/p1/tasks");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({
+      title: "Draft plan",
+      tags: ["launch"],
+      timeMinutes: 45,
+      energy: "high",
+      dueDate: "2026-12-20",
+      status: "open",
+      roleId: "r1",
+      assigneeId: "person1",
+      fromTaskId: "t1",
+    });
+    expect(screen.queryByRole("list", { name: "Inbox tasks" })).not.toBeInTheDocument();
+    expect(screen.getByText("No tasks yet")).toBeInTheDocument();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("validates edited task fields before calling the API and can cancel", async () => {
+    const user = userEvent.setup();
+    render(
+      <TasksClient
+        initialTasks={[makeTask()]}
+        projects={[makeProject()]}
+        people={people}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Call the bank" }));
+    const form = within(screen.getByRole("form", { name: "Edit Call the bank" }));
+
+    await user.clear(form.getByLabelText("Title"));
+    await user.clear(form.getByLabelText("Tags"));
+    await user.click(form.getByRole("button", { name: "Save task" }));
+
+    expect(form.getByText("Title is required.")).toBeInTheDocument();
+    expect(form.getByText("Add at least one tag.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.click(form.getByRole("button", { name: "Cancel" }));
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Call the bank" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Edit Call the bank" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the edit form open and reports API errors when saving fails", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Please fix the highlighted fields.",
+            fields: { fromTaskId: "This task is already on the project." },
+          },
+        },
+        { status: 400 },
+      ),
+    );
+
+    render(
+      <TasksClient
+        initialTasks={[makeTask()]}
+        projects={[makeProject()]}
+        people={people}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Edit Call the bank" }));
+    const form = within(screen.getByRole("form", { name: "Edit Call the bank" }));
+    await user.selectOptions(form.getByLabelText("Project"), "p1");
+    await user.click(form.getByRole("button", { name: "Save task" }));
+
+    expect(await form.findByRole("alert")).toHaveTextContent(
+      "This task is already on the project.",
+    );
+    expect(form.getByLabelText("Title")).toHaveValue("Call the bank");
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

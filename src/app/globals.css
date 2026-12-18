@@ -4939,22 +4939,62 @@ canvas {
   color: var(--ink-faint);
 }
 
-.project-role-card__assign-select {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 2px dashed var(--line);
-}
-
-.project-role-card__assign-select label {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
-
 .project-role-edit {
   padding: 2px 0;
+}
+
+/* Inbox task editing and linking to a project */
+.task-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.task-card--editing {
+  grid-column: 1 / -1;
+}
+
+.task-edit {
+  display: grid;
+  gap: 14px;
+  padding: 2px 0;
+}
+
+.task-edit__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.task-edit__wide {
+  grid-column: 1 / -1;
+}
+
+.task-edit__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.task-edit__project-note {
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+@media (max-width: 640px) {
+  .task-edit__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .task-edit__actions .btn {
+    flex: 1 1 auto;
+  }
 }
 
 .project-role-edit .project-role-card__actions {

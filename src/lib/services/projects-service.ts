@@ -3,7 +3,10 @@ import type { PeopleRepository } from "../data/people-repository";
 import { getPeopleRepository } from "../data/people-store";
 import type { ProjectRepository } from "../data/projects-repository";
 import { getProjectRepository } from "../data/projects-store";
+import type { TaskRepository } from "../data/tasks-repository";
+import { getTaskRepository } from "../data/tasks-store";
 import { NotFoundError, ValidationError } from "../domain/errors";
+import type { Task } from "../domain/task";
 import {
   compareProjects,
   parseProjectDraft,
@@ -234,29 +237,67 @@ export async function removeProjectRole(
   return updated;
 }
 
+function readSourceTaskId(input: unknown): string | null {
+  if (typeof input !== "object" || input === null || !("fromTaskId" in input)) {
+    return null;
+  }
+  const value = (input as { fromTaskId?: unknown }).fromTaskId;
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new ValidationError({ fromTaskId: "Task id must be text." });
+  }
+  return value.trim();
+}
+
 export async function addProjectTask(
   projectId: string,
   input: unknown,
   now: Date = new Date(),
   repository: ProjectRepository = getProjectRepository(),
   peopleRepository: PeopleRepository = getPeopleRepository(),
+  taskRepository?: TaskRepository,
 ): Promise<Project> {
   const project = await getProject(projectId, repository);
   const draft = parseProjectTaskDraft(input);
   await validateTaskAssignments(project, draft, peopleRepository);
 
+  const sourceTaskId = readSourceTaskId(input);
+  let sourceTask: Task | null = null;
+  let inboxTasks: TaskRepository | null = null;
+  if (sourceTaskId !== null) {
+    if (project.tasks.some((task) => task.id === sourceTaskId)) {
+      throw new ValidationError({
+        fromTaskId: "This task is already on the project.",
+      });
+    }
+    inboxTasks = taskRepository ?? getTaskRepository();
+    sourceTask = await inboxTasks.get(sourceTaskId);
+    if (!sourceTask) {
+      throw new NotFoundError("Task not found.");
+    }
+  }
+
   const timestamp = now.toISOString();
+  let completedAt: string | null = null;
+  if (draft.status === "done") {
+    completedAt =
+      sourceTask?.status === "done" && sourceTask.completedAt
+        ? sourceTask.completedAt
+        : timestamp;
+  }
   const task: ProjectTask = {
-    id: randomUUID(),
+    id: sourceTask?.id ?? randomUUID(),
     title: draft.title,
     tags: [...draft.tags],
     timeMinutes: draft.timeMinutes,
     energy: draft.energy,
     dueDate: draft.dueDate,
     status: draft.status,
-    completedAt: draft.status === "done" ? timestamp : null,
+    completedAt,
     ...taskAssigneeFields(draft),
-    createdAt: timestamp,
+    createdAt: sourceTask?.createdAt ?? timestamp,
     updatedAt: timestamp,
   };
   const updated = await repository.update(projectId, (current) => ({
@@ -266,6 +307,9 @@ export async function addProjectTask(
   }));
   if (!updated) {
     throw new NotFoundError("Project not found.");
+  }
+  if (sourceTaskId !== null && inboxTasks !== null) {
+    await inboxTasks.remove(sourceTaskId);
   }
   return updated;
 }

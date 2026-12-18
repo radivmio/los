@@ -76,9 +76,14 @@ export async function removeProjectRoleRequest(
   return body.project;
 }
 
+export interface AddProjectTaskInput extends ProjectTaskDraft {
+  /** When set, the inbox task with this id is moved onto the project. */
+  fromTaskId?: string;
+}
+
 export async function addProjectTaskRequest(
   projectId: string,
-  input: ProjectTaskDraft,
+  input: AddProjectTaskInput,
 ): Promise<Project> {
   const body = await request<{ project: Project }>(`${projectUrl(projectId)}/tasks`, {
     method: "POST",

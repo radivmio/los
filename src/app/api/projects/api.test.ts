@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PeopleRepository } from "@/lib/data/people-repository";
 import type { ProjectRepository } from "@/lib/data/projects-repository";
+import type { TaskRepository } from "@/lib/data/tasks-repository";
 import type { Person } from "@/lib/domain/person";
+import type { Task } from "@/lib/domain/task";
 import { createInMemoryPeopleRepository } from "@/test/support/in-memory-people-repository";
 import { createInMemoryProjectRepository } from "@/test/support/in-memory-project-repository";
+import { createInMemoryTaskRepository } from "@/test/support/in-memory-task-repository";
 import { GET as listProjectsRoute, POST as createProjectRoute } from "./route";
 import {
   DELETE as deleteProjectRoute,
@@ -18,6 +21,7 @@ import { DELETE as removeTaskRoute, PATCH as updateTaskRoute } from "./[id]/task
 const mocks = vi.hoisted(() => ({
   projects: null as ProjectRepository | null,
   people: null as PeopleRepository | null,
+  tasks: null as TaskRepository | null,
 }));
 
 vi.mock("@/lib/data/projects-store", () => ({
@@ -38,6 +42,15 @@ vi.mock("@/lib/data/people-store", () => ({
   },
 }));
 
+vi.mock("@/lib/data/tasks-store", () => ({
+  getTaskRepository: () => {
+    if (mocks.tasks === null) {
+      throw new Error("Test task repository was not initialised.");
+    }
+    return mocks.tasks;
+  },
+}));
+
 function makePerson(id: string, name: string): Person {
   return {
     id,
@@ -49,12 +62,29 @@ function makePerson(id: string, name: string): Person {
   };
 }
 
+function makeInboxTask(overrides: Partial<Task> = {}): Task {
+  return {
+    id: "inbox1",
+    title: "Old title",
+    tags: ["admin"],
+    timeMinutes: 30,
+    energy: "medium",
+    dueDate: "2026-12-19",
+    status: "open",
+    completedAt: null,
+    createdAt: "2026-12-10T08:00:00.000Z",
+    updatedAt: "2026-12-10T08:00:00.000Z",
+    ...overrides,
+  };
+}
+
 beforeEach(() => {
   mocks.projects = createInMemoryProjectRepository();
   mocks.people = createInMemoryPeopleRepository([
     makePerson("p1", "Maya Okafor"),
     makePerson("p2", "Noah Silva"),
   ]);
+  mocks.tasks = createInMemoryTaskRepository();
 });
 
 function jsonRequest(method: string, body?: unknown): Request {
@@ -366,6 +396,66 @@ describe("projects API", () => {
       taskContext(project.id, taskId),
     );
     expect(after.status).toBe(404);
+  });
+
+  it("moves an inbox task onto a project and removes it from the inbox", async () => {
+    const project = await createSeededProject();
+    const roleAdded = await addRoleRoute(
+      jsonRequest("POST", { title: "Lead", personId: "p1" }),
+      context(project.id),
+    );
+    const { project: withRole } = await roleAdded.json();
+    const roleId = withRole.roles[0].id;
+    await mocks.tasks!.insert(makeInboxTask());
+
+    const moved = await addTaskRoute(
+      jsonRequest("POST", {
+        ...validTask(),
+        roleId,
+        assigneeId: "p1",
+        fromTaskId: "inbox1",
+      }),
+      context(project.id),
+    );
+    expect(moved.status).toBe(201);
+    const { project: withMovedTask } = await moved.json();
+    expect(withMovedTask.tasks).toEqual([
+      expect.objectContaining({
+        id: "inbox1",
+        title: "Draft plan",
+        roleId,
+        assigneeId: "p1",
+        createdAt: "2026-12-10T08:00:00.000Z",
+      }),
+    ]);
+    await expect(mocks.tasks!.get("inbox1")).resolves.toBeNull();
+
+    const duplicate = await addTaskRoute(
+      jsonRequest("POST", { ...validTask(), fromTaskId: "inbox1" }),
+      context(project.id),
+    );
+    expect(duplicate.status).toBe(400);
+    expect((await duplicate.json()).error.fields.fromTaskId).toMatch(
+      /already on the project/,
+    );
+  });
+
+  it("rejects missing or malformed source tasks when moving from the inbox", async () => {
+    const project = await createSeededProject();
+
+    const missing = await addTaskRoute(
+      jsonRequest("POST", { ...validTask(), fromTaskId: "missing" }),
+      context(project.id),
+    );
+    expect(missing.status).toBe(404);
+    expect((await missing.json()).error.message).toBe("Task not found.");
+
+    const malformed = await addTaskRoute(
+      jsonRequest("POST", { ...validTask(), fromTaskId: "   " }),
+      context(project.id),
+    );
+    expect(malformed.status).toBe(400);
+    expect((await malformed.json()).error.fields.fromTaskId).toMatch(/must be text/);
   });
 
   it("rejects invalid task fields and references outside this project and People", async () => {

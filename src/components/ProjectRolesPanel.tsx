@@ -48,7 +48,6 @@ export function ProjectRolesPanel({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [busyRoleId, setBusyRoleId] = useState<string | null>(null);
-  const [listError, setListError] = useState<string | null>(null);
   const [editing, setEditing] = useState<RoleEditState | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState<ProjectRole | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -90,7 +89,6 @@ export function ProjectRolesPanel({
     }
     setFormError(null);
     setStatusMessage(null);
-    setListError(null);
 
     let draft: ProjectRoleDraft;
     try {
@@ -128,36 +126,6 @@ export function ProjectRolesPanel({
       }
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function persistRole(
-    role: ProjectRole,
-    draft: ProjectRoleDraft,
-    message: string | null,
-  ): Promise<boolean> {
-    if (busyRoleId !== null) {
-      return false;
-    }
-    setBusyRoleId(role.id);
-    setListError(null);
-    setStatusMessage(null);
-    try {
-      const updated = await updateProjectRoleRequest(project.id, role.id, draft);
-      onProjectChange(updated);
-      if (message) {
-        setStatusMessage(message);
-      }
-      return true;
-    } catch (error) {
-      if (error instanceof ApiError) {
-        setListError(error.message);
-      } else {
-        setListError("Could not update this role. Try again.");
-      }
-      return false;
-    } finally {
-      setBusyRoleId(null);
     }
   }
 
@@ -203,7 +171,6 @@ export function ProjectRolesPanel({
       return;
     }
     setBusyRoleId(role.id);
-    setListError(null);
     setStatusMessage(null);
     try {
       const updated = await updateProjectRoleRequest(project.id, role.id, draft);
@@ -379,12 +346,6 @@ export function ProjectRolesPanel({
           </p>
         </div>
 
-        {listError && (
-          <p className="form-alert inbox-alert" role="alert">
-            {listError}
-          </p>
-        )}
-
         {project.roles.length === 0 ? (
           <div className="card empty">
             <p className="empty__title">No roles on this project yet</p>
@@ -547,33 +508,6 @@ export function ProjectRolesPanel({
                         ) : (
                           <p className="project-role-card__unassigned">Unassigned</p>
                         )}
-                      </div>
-
-                      <div className="field project-role-card__assign-select">
-                        <label htmlFor={`assign-role-${role.id}`}>Assigned person</label>
-                        <select
-                          id={`assign-role-${role.id}`}
-                          value={role.personId ?? ""}
-                          disabled={busyRoleId !== null || people.length === 0}
-                          onChange={(event) =>
-                            void persistRole(
-                              role,
-                              {
-                                title: role.title,
-                                notes: role.notes,
-                                personId: event.target.value === "" ? null : event.target.value,
-                              },
-                              `${role.title} assignment updated.`,
-                            )
-                          }
-                        >
-                          <option value="">Unassigned</option>
-                          {people.map((entry) => (
-                            <option key={entry.id} value={entry.id}>
-                              {entry.name} — {entry.role}
-                            </option>
-                          ))}
-                        </select>
                       </div>
                     </>
                   )}

@@ -342,6 +342,19 @@ describe("ProjectDetail", () => {
     expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe("DELETE");
   });
 
+  it("shows each role card's assignee once without a second selector", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    await user.click(screen.getByRole("tab", { name: "Roles & people" }));
+
+    const roles = screen.getByRole("list", { name: "Project roles" });
+    const item = within(roles).getByRole("listitem");
+    expect(within(item).getAllByText("Maya Okafor")).toHaveLength(1);
+    expect(within(item).getByText("Designer")).toBeInTheDocument();
+    expect(within(item).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(within(item).queryByLabelText("Assigned person")).not.toBeInTheDocument();
+  });
+
   it("toggles a task done, removes a task, and handles calendar entries", async () => {
     const user = userEvent.setup();
     const project = makeProject();

@@ -6,6 +6,7 @@ import type { Person } from "../domain/person";
 import type { Project } from "../domain/project";
 import { createInMemoryPeopleRepository } from "../../test/support/in-memory-people-repository";
 import { createInMemoryProjectRepository } from "../../test/support/in-memory-project-repository";
+import { createInMemoryTaskRepository } from "../../test/support/in-memory-task-repository";
 import * as projects from "./projects-service";
 
 let repository: ProjectRepository;
@@ -327,6 +328,188 @@ describe("projects service", () => {
     await expect(
       projects.removeProjectTask(project.id, taskId, laterAgain, repository),
     ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("moves an inbox task onto a project and removes it from the inbox", async () => {
+    const project = await seedProject();
+    const withRole = await projects.addProjectRole(
+      project.id,
+      { title: "Lead", personId: "p1" },
+      NOW,
+      repository,
+      people,
+    );
+    const roleId = withRole.roles[0].id;
+    const inbox = createInMemoryTaskRepository([
+      {
+        id: "t1",
+        title: "Old title",
+        tags: ["admin"],
+        timeMinutes: 30,
+        energy: "medium",
+        dueDate: "2026-12-19",
+        status: "open",
+        completedAt: null,
+        createdAt: "2026-12-10T08:00:00.000Z",
+        updatedAt: "2026-12-10T08:00:00.000Z",
+      },
+    ]);
+
+    const moved = await projects.addProjectTask(
+      project.id,
+      {
+        title: "Draft plan",
+        tags: ["launch", "content"],
+        timeMinutes: 45,
+        energy: "high",
+        dueDate: "2026-12-20",
+        roleId,
+        assigneeId: "p1",
+        fromTaskId: "t1",
+      },
+      new Date("2026-12-18T12:00:00.000Z"),
+      repository,
+      people,
+      inbox,
+    );
+
+    expect(moved.tasks).toEqual([
+      {
+        id: "t1",
+        title: "Draft plan",
+        tags: ["launch", "content"],
+        timeMinutes: 45,
+        energy: "high",
+        dueDate: "2026-12-20",
+        status: "open",
+        completedAt: null,
+        roleId,
+        assigneeId: "p1",
+        createdAt: "2026-12-10T08:00:00.000Z",
+        updatedAt: "2026-12-18T12:00:00.000Z",
+      },
+    ]);
+    await expect(inbox.get("t1")).resolves.toBeNull();
+    await expect(inbox.list()).resolves.toEqual([]);
+  });
+
+  it("keeps a moved task's completion timestamp when it was already done", async () => {
+    const project = await seedProject();
+    const inbox = createInMemoryTaskRepository([
+      {
+        id: "t1",
+        title: "Done thing",
+        tags: ["x"],
+        timeMinutes: 15,
+        energy: "low",
+        dueDate: "2026-12-18",
+        status: "done",
+        completedAt: "2026-12-17T09:00:00.000Z",
+        createdAt: "2026-12-01T08:00:00.000Z",
+        updatedAt: "2026-12-17T09:00:00.000Z",
+      },
+    ]);
+
+    const moved = await projects.addProjectTask(
+      project.id,
+      { ...validTask, status: "done", fromTaskId: "t1" },
+      NOW,
+      repository,
+      people,
+      inbox,
+    );
+
+    expect(moved.tasks[0]).toMatchObject({
+      id: "t1",
+      status: "done",
+      completedAt: "2026-12-17T09:00:00.000Z",
+      createdAt: "2026-12-01T08:00:00.000Z",
+    });
+    await expect(inbox.get("t1")).resolves.toBeNull();
+  });
+
+  it("rejects moving missing, malformed, or already-moved inbox tasks", async () => {
+    const project = await seedProject();
+    const inbox = createInMemoryTaskRepository([
+      {
+        id: "t1",
+        title: "Move me",
+        tags: ["admin"],
+        timeMinutes: 30,
+        energy: "medium",
+        dueDate: "2026-12-19",
+        status: "open",
+        completedAt: null,
+        createdAt: "2026-12-10T08:00:00.000Z",
+        updatedAt: "2026-12-10T08:00:00.000Z",
+      },
+    ]);
+
+    await fieldError(
+      projects.addProjectTask(
+        project.id,
+        { ...validTask, fromTaskId: 42 },
+        NOW,
+        repository,
+        people,
+        inbox,
+      ),
+      "fromTaskId",
+      /must be text/,
+    );
+    await fieldError(
+      projects.addProjectTask(
+        project.id,
+        { ...validTask, fromTaskId: "   " },
+        NOW,
+        repository,
+        people,
+        inbox,
+      ),
+      "fromTaskId",
+      /must be text/,
+    );
+    await expect(
+      projects.addProjectTask(
+        project.id,
+        { ...validTask, fromTaskId: "missing" },
+        NOW,
+        repository,
+        people,
+        inbox,
+      ),
+    ).rejects.toThrow("Task not found.");
+    await expect(
+      projects.addProjectTask(
+        project.id,
+        { ...validTask, fromTaskId: "missing" },
+        NOW,
+        repository,
+        people,
+        inbox,
+      ),
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    await projects.addProjectTask(
+      project.id,
+      { ...validTask, fromTaskId: "t1" },
+      NOW,
+      repository,
+      people,
+      inbox,
+    );
+    await fieldError(
+      projects.addProjectTask(
+        project.id,
+        { ...validTask, fromTaskId: "t1" },
+        NOW,
+        repository,
+        people,
+        inbox,
+      ),
+      "fromTaskId",
+      /already on the project/,
+    );
   });
 
   it("validates task role and assignee against this project and People", async () => {
