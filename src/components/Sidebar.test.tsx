@@ -43,7 +43,7 @@ function navLabels(): (string | undefined)[] {
 
 describe("Sidebar", () => {
   it("shows the six workspace features by default and no Settings link", () => {
-    render(<Sidebar commit="8d8b8ba" />);
+    render(<Sidebar version="0.1.1" />);
 
     const nav = primaryNav();
     expect(navLabels()).toEqual([
@@ -139,31 +139,24 @@ describe("Sidebar", () => {
     expect(link.querySelector("svg")?.innerHTML).toContain("M5 3.5h14v10.5l-5 6H5z");
   });
 
-  it("shows only the current commit in the footer", () => {
-    render(<Sidebar commit="abc1234" />);
-
-    expect(screen.getByText("abc1234")).toBeInTheDocument();
-    expect(screen.queryByText(/Scoring follows/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/v0\.1/)).not.toBeInTheDocument();
-  });
-
-  it("shows the current branch above the commit in the footer", () => {
-    const { container } = render(
-      <Sidebar branch="neptune-based-features" commit="abc1234" />,
-    );
+  it("shows the app version number as the only footer line", () => {
+    const { container } = render(<Sidebar version="0.1.1" />);
 
     const footer = container.querySelector(".sidebar__footer");
     expect(footer).not.toBeNull();
     const lines = [...(footer?.children ?? [])].map((node) => node.textContent);
-    expect(lines).toEqual(["neptune-based-features", "abc1234"]);
+    expect(lines).toEqual(["v0.1.1"]);
+    expect(screen.queryByText(/Scoring follows/)).not.toBeInTheDocument();
+    expect(screen.getByTitle("LifeOS version")).toHaveTextContent("v0.1.1");
+    expect(container.querySelector(".sidebar__branch")).toBeNull();
   });
 
-  it("falls back to unknown branch and commit values", () => {
+  it("falls back to unknown when no version is provided", () => {
     const { container } = render(<Sidebar />);
 
     const footer = container.querySelector(".sidebar__footer");
     const lines = [...(footer?.children ?? [])].map((node) => node.textContent);
-    expect(lines).toEqual(["unknown", "unknown"]);
+    expect(lines).toEqual(["unknown"]);
   });
 
   it("marks links pending while a navigation is in flight", () => {

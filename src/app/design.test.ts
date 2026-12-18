@@ -103,11 +103,13 @@ describe("LifeOS visual identity", () => {
     }
   });
 
-  it("uses a readable sidebar footer version and branch", () => {
+  it("uses the app version in the sidebar footer and drops branch/commit styles", () => {
     expect(css).toMatch(
       /\.sidebar__version \{\n  color: rgba\(244, 241, 255, 0\.66\);\n\}/,
     );
-    expect(css).toContain(".sidebar__branch {\n  color: rgba(244, 241, 255, 0.74);");
+    expect(css).not.toContain(".sidebar__branch");
+    expect(layout).toContain("version={APP_VERSION}");
+    expect(layout).not.toContain("git-commit");
   });
 });
 

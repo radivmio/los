@@ -295,16 +295,6 @@ ul {
   color: rgba(233, 231, 225, 0.5);
 }
 
-.sidebar__branch {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.4;
-  color: rgba(233, 231, 225, 0.62);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .sidebar__version {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -2939,10 +2929,6 @@ ul {
   border-top: 1px solid rgba(244, 241, 255, 0.16);
 }
 
-.sidebar__branch {
-  color: rgba(244, 241, 255, 0.74);
-}
-
 .sidebar__version {
   color: rgba(244, 241, 255, 0.66);
 }
@@ -4518,6 +4504,14 @@ canvas {
 
 .update-panel .settings-meta {
   margin-top: 12px;
+}
+
+.update-panel__progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: 10px;
+  accent-color: var(--marigold);
 }
 
 .status-chip--outdated {

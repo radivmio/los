@@ -1,6 +1,6 @@
 {
   "name": "lifeos",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "main": "dist-electron/main.js",
   "scripts": {
@@ -17,6 +17,7 @@
     "electron:publish": "npm run electron:prepare && electron-builder --publish always"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "firebase": "^13.5.1",
     "next": "16.5.2",
     "react": "19.3.1",

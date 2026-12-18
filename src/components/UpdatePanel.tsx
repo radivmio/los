@@ -4,8 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { checkUpdatesRequest } from "@/lib/client/updates-api";
 import type { UpdateCheckResult } from "@/lib/domain/version";
 import { formatDateTime } from "@/lib/format";
+import type { DesktopUpdateState } from "../../electron/lib/update-controller";
 
-function chipMeta(result: UpdateCheckResult): { label: string; className: string } {
+type PanelMode = "detecting" | "web" | "desktop";
+
+function webChipMeta(result: UpdateCheckResult): { label: string; className: string } {
   switch (result.status) {
     case "update-available":
       return { label: "Update available", className: "status-chip--outdated" };
@@ -18,7 +21,7 @@ function chipMeta(result: UpdateCheckResult): { label: string; className: string
   }
 }
 
-function StatusBody({ result }: { result: UpdateCheckResult }) {
+function WebStatusBody({ result }: { result: UpdateCheckResult }) {
   switch (result.status) {
     case "update-available":
       return (
@@ -55,11 +58,39 @@ function StatusBody({ result }: { result: UpdateCheckResult }) {
   }
 }
 
-/**
- * Settings panel that compares the running build with the newest GitHub
- * release. Checks once on mount and again whenever the button is pressed.
- */
-export function UpdatePanel() {
+interface UpdateShellProps {
+  busy: boolean;
+  chip?: { label: string; className: string } | null;
+  subtitle: string;
+  children: React.ReactNode;
+  actions: React.ReactNode;
+  meta?: React.ReactNode;
+}
+
+function UpdateShell({ busy, chip, subtitle, children, actions, meta }: UpdateShellProps) {
+  return (
+    <section
+      className="card settings-panel update-panel"
+      aria-labelledby="update-panel-heading"
+      aria-busy={busy}
+    >
+      <p className="eyebrow">Desktop app</p>
+      <div className="update-panel__head">
+        <h2 id="update-panel-heading">Updates</h2>
+        {chip && <span className={`status-chip ${chip.className}`}>{chip.label}</span>}
+      </div>
+      <p className="card-subtitle">{subtitle}</p>
+      <div className="update-panel__body" role="status" aria-live="polite">
+        {children}
+      </div>
+      <div className="update-panel__actions">{actions}</div>
+      {meta}
+    </section>
+  );
+}
+
+/** Web fallback: compares with the GitHub release API on the local server. */
+function WebUpdatePanel() {
   const [result, setResult] = useState<UpdateCheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);
@@ -99,61 +130,257 @@ export function UpdatePanel() {
     };
   }, []);
 
-  const chip = result ? chipMeta(result) : null;
-
   return (
-    <section
-      className="card settings-panel update-panel"
-      aria-labelledby="update-panel-heading"
-      aria-busy={checking}
+    <UpdateShell
+      busy={checking}
+      chip={result ? webChipMeta(result) : null}
+      subtitle="LifeOS compares the running version with the latest release published on GitHub."
+      actions={
+        <>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => void check()}
+            disabled={checking}
+          >
+            {checking ? "Checking…" : "Check for updates"}
+          </button>
+          {result?.status === "update-available" && (
+            <a
+              className="btn btn-primary"
+              href={result.releaseUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              Open release on GitHub
+            </a>
+          )}
+        </>
+      }
+      meta={
+        result ? <p className="settings-meta">Last checked {formatDateTime(result.checkedAt)}</p> : null
+      }
     >
-      <p className="eyebrow">Desktop app</p>
-      <div className="update-panel__head">
-        <h2 id="update-panel-heading">Updates</h2>
-        {chip && <span className={`status-chip ${chip.className}`}>{chip.label}</span>}
-      </div>
-      <p className="card-subtitle">
-        LifeOS compares the running version with the latest release published on GitHub.
-      </p>
-
-      <div className="update-panel__body" role="status" aria-live="polite">
-        {result ? (
-          <StatusBody result={result} />
-        ) : checking ? (
-          <p className="update-panel__status">Checking GitHub for the latest release…</p>
-        ) : null}
-      </div>
-
+      {result ? (
+        <WebStatusBody result={result} />
+      ) : checking ? (
+        <p className="update-panel__status">Checking GitHub for the latest release…</p>
+      ) : null}
       {error && (
         <p className="form-alert" role="alert">
           {error}
         </p>
       )}
+    </UpdateShell>
+  );
+}
 
-      <div className="update-panel__actions">
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => void check()}
-          disabled={checking}
-        >
-          {checking ? "Checking…" : "Check for updates"}
-        </button>
-        {result?.status === "update-available" && (
-          <a
-            className="btn btn-primary"
-            href={result.releaseUrl}
-            target="_blank"
-            rel="noreferrer noopener"
+function desktopChipMeta(
+  state: DesktopUpdateState,
+): { label: string; className: string } | null {
+  switch (state.status) {
+    case "available":
+    case "downloading":
+      return { label: "Update available", className: "status-chip--outdated" };
+    case "downloaded":
+      return { label: "Ready to install", className: "status-chip--outdated" };
+    case "not-available":
+      return { label: "Up to date", className: "status-chip--visible" };
+    case "error":
+      return { label: "Check failed", className: "status-chip--archived" };
+    default:
+      return null;
+  }
+}
+
+function DesktopStatusBody({ state }: { state: DesktopUpdateState }) {
+  switch (state.status) {
+    case "idle":
+      return (
+        <p className="update-panel__status">
+          Automatic checks are on. LifeOS checks at launch and every six hours.
+        </p>
+      );
+    case "checking":
+      return <p className="update-panel__status">Checking GitHub for the latest release…</p>;
+    case "available":
+      return (
+        <p className="update-panel__status">
+          Version <strong>v{state.latestVersion}</strong> is available. Starting the download…
+        </p>
+      );
+    case "downloading":
+      return (
+        <>
+          <p className="update-panel__status">
+            Downloading v{state.latestVersion}… {state.progressPercent ?? 0}%
+          </p>
+          <progress
+            className="update-panel__progress"
+            max={100}
+            value={state.progressPercent ?? 0}
+            aria-label="Update download progress"
+          />
+        </>
+      );
+    case "downloaded":
+      return (
+        <p className="update-panel__status">
+          Version <strong>v{state.latestVersion}</strong> is ready. Restart LifeOS to finish
+          installing it.
+        </p>
+      );
+    case "not-available":
+      return (
+        <p className="update-panel__status">
+          You are on the latest version (v{state.currentVersion}).
+        </p>
+      );
+    case "error":
+      return (
+        <p className="update-panel__status">
+          Could not check for updates. {state.message} You are running v{state.currentVersion}.
+        </p>
+      );
+    case "unsupported":
+      return null;
+  }
+}
+
+/** Desktop panel backed by electron-updater through the preload bridge. */
+function DesktopUpdatePanel({
+  state,
+  onState,
+}: {
+  state: DesktopUpdateState;
+  onState: (state: DesktopUpdateState) => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const updater = window.lifeos?.updater;
+  const busy = pending || state.status === "checking" || state.status === "downloading";
+
+  const check = async (): Promise<void> => {
+    if (!updater) {
+      return;
+    }
+    setPending(true);
+    try {
+      onState(await updater.check());
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <UpdateShell
+      busy={busy}
+      chip={desktopChipMeta(state)}
+      subtitle="LifeOS downloads new releases in the background and installs them when you restart."
+      actions={
+        <>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => void check()}
+            disabled={busy}
           >
-            Open release on GitHub
-          </a>
-        )}
-      </div>
+            {state.status === "checking" ? "Checking…" : "Check for updates"}
+          </button>
+          {state.status === "downloaded" && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => updater?.install()}
+            >
+              Restart and install
+            </button>
+          )}
+        </>
+      }
+      meta={
+        state.checkedAt ? (
+          <p className="settings-meta">Last checked {formatDateTime(state.checkedAt)}</p>
+        ) : null
+      }
+    >
+      <DesktopStatusBody state={state} />
+    </UpdateShell>
+  );
+}
 
-      {result && (
-        <p className="settings-meta">Last checked {formatDateTime(result.checkedAt)}</p>
-      )}
-    </section>
+/**
+ * Settings panel for update checks. In the packaged desktop app it drives
+ * electron-updater through the preload bridge; in a browser it falls back to
+ * the GitHub release check served by `/api/updates`.
+ */
+export function UpdatePanel() {
+  const [mode, setMode] = useState<PanelMode>("detecting");
+  const [desktopState, setDesktopState] = useState<DesktopUpdateState | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const updater = window.lifeos?.updater;
+    if (!updater) {
+      queueMicrotask(() => {
+        if (!cancelled) {
+          setMode("web");
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const unsubscribe = updater.onState((next) => {
+      if (cancelled) {
+        return;
+      }
+      setDesktopState(next);
+      if (next.status !== "unsupported") {
+        setMode("desktop");
+      }
+    });
+
+    updater
+      .getState()
+      .then((next) => {
+        if (cancelled) {
+          return;
+        }
+        if (next.status === "unsupported") {
+          setMode("web");
+          return;
+        }
+        setDesktopState(next);
+        setMode("desktop");
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMode("web");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
+
+  if (mode === "desktop" && desktopState) {
+    return <DesktopUpdatePanel state={desktopState} onState={setDesktopState} />;
+  }
+
+  if (mode === "web") {
+    return <WebUpdatePanel />;
+  }
+
+  return (
+    <UpdateShell
+      busy
+      subtitle="LifeOS compares the running version with the latest release published on GitHub."
+      actions={null}
+    >
+      <p className="update-panel__status">Looking for the desktop updater…</p>
+    </UpdateShell>
   );
 }

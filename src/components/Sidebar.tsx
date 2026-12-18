@@ -14,8 +14,7 @@ import { useWorkspaceSettings } from "./WorkspaceSettingsProvider";
 interface SidebarProps {
   hiddenFeatures?: FeatureId[];
   featureOrder?: FeatureId[];
-  branch?: string;
-  commit?: string;
+  version?: string;
 }
 
 /**
@@ -87,8 +86,7 @@ function isActive(pathname: string, feature: FeatureDefinition): boolean {
 export function Sidebar({
   hiddenFeatures = [],
   featureOrder = [...DEFAULT_FEATURE_ORDER],
-  branch = "unknown",
-  commit = "unknown",
+  version = "unknown",
 }: SidebarProps) {
   const pathname = usePathname();
   const workspaceSettings = useWorkspaceSettings();
@@ -148,10 +146,9 @@ export function Sidebar({
       </nav>
 
       <div className="sidebar__footer">
-        <p className="sidebar__branch" title={branch}>
-          {branch}
+        <p className="sidebar__version" title="LifeOS version">
+          {version === "unknown" ? "unknown" : `v${version}`}
         </p>
-        <p className="sidebar__version">{commit}</p>
       </div>
     </aside>
   );

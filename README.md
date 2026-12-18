@@ -139,8 +139,8 @@ Open http://localhost:3000.
 - `/settings` — workspace settings: reorder features in the sidebar, and archive or
   restore Home, People, Tasks, Sticky notes, and Calendar.
 
-The sidebar footer shows the current git branch above the git commit short hash (both
-resolved server-side in the root layout).
+The sidebar footer shows the running app version from `package.json` (resolved server-side
+in the root layout).
 
 Route navigation is tuned for instant feedback: every route has a `loading.tsx` skeleton,
 sidebar links prefetch their destination, visited routes stay cached client-side for a
@@ -372,7 +372,6 @@ src/
   lib/
     firebase/config.ts             Firebase web config (with env overrides)
     firebase/client.ts             App + Firestore singletons
-    git-commit.ts                  Current git branch and commit hash for the sidebar footer
     domain/                        Pure rubric math, site/task/note validation, shared tag parsing, calendar grid, home selection, settings, errors
     domain/tags.ts                 Shared tag normalization rules for tasks and sticky notes
     data/people-repository.ts      PeopleRepository contract + StoreError
@@ -443,19 +442,27 @@ npm run test:watch # Vitest in watch mode
 
 ## Updates and releases
 
-Settings -> Updates compares the running build with the newest GitHub release in
-`radivmio/los` (override with `LIFEOS_UPDATE_REPO=owner/repo`; set `GITHUB_TOKEN`
-to raise GitHub's 60 req/h rate limit or read a private repository).
+The desktop app updates itself with `electron-updater`; the browser build keeps a
+GitHub release check served by the local Next server.
 
-- `GET /api/updates` calls `https://api.github.com/repos/<repo>/releases/latest`,
-  compares the tag with `package.json` `version` (semver, `v` prefix optional),
-  caches a successful answer for 5 minutes, and never throws on GitHub errors.
+- **Packaged desktop app** — `electron/main.ts` starts `electron-updater` against the
+  GitHub release feed configured in `build.publish` (`radivmio/los`). It checks 5
+  seconds after launch and every 6 hours, downloads a newer release in the
+  background, and broadcasts state to Settings → Updates through the sandboxed
+  preload bridge. When the download finishes, **Restart and install** runs the
+  installer and reopens the new build. Download and install use the `latest.yml`
+  asset that `electron-builder` writes on publish (upload it along with the
+  installer for manual releases).
+- **Web / unpackaged fallback** — `GET /api/updates` calls
+  `https://api.github.com/repos/<repo>/releases/latest`, compares the tag with
+  `package.json` `version` (semver, `v` prefix optional), caches a successful
+  answer for 5 minutes, and never throws on GitHub errors. Override the repository
+  with `LIFEOS_UPDATE_REPO=owner/repo`; set `GITHUB_TOKEN` to raise GitHub's 60
+  req/h rate limit or read a private repository.
 - Responses: `update-available` (release notes + `releaseUrl`), `up-to-date`,
   `no-release` (404 or tag is not a version), or `error` (message explains
   offline/timeout/rate limit). Every response carries `currentVersion` and
   `checkedAt`.
-- The panel is client-rendered in Settings; "Open release on GitHub" opens in the
-  system browser through Electron's external-link policy.
 
 ### Cutting a release
 
@@ -469,8 +476,11 @@ to raise GitHub's 60 req/h rate limit or read a private repository).
 
    `electron-builder` creates the GitHub Release tagged `v<version>` (publish
    config lives under `build.publish` in `package.json`) and uploads the
-   installers. You can also create the release manually on GitHub with tag
-   `v<version>`; drafts and non-version tags are ignored by the checker.
-3. Installed apps show "Update available" on their next check and link to that
-   release. Automatic download/install is not wired up — users grab the installer
-   from the release page.
+   installer, `latest.yml`, and blockmap.
+3. Manual route: tag `v<version>` and run `npm run electron:package`. Create the
+   GitHub release with that tag and attach `LifeOS Setup <version>.exe` under the
+   hyphenated filename `latest.yml` expects (`path:` line inside it), plus
+   `latest.yml` and the `.blockmap`. Drafts and non-version tags are ignored.
+4. Installed apps download the release in the background and offer **Restart and
+   install** in Settings → Updates. Browsers show **Update available** with a link
+   to the release page.

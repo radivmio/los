@@ -18,10 +18,28 @@ free loopback port and loads it in a `BrowserWindow`.
   every other `http(s)`, `mailto:`, and `tel:` link to the system browser via
   `shell.openExternal`. `javascript:`, `data:`, `file:`, and `about:` targets
   are refused.
-- `electron/preload.ts` exposes only `window.lifeos = { desktop, platform }`.
-  Context isolation is on, Node integration is off, and the renderer is
-  sandboxed.
+- `electron/preload.ts` exposes `window.lifeos = { desktop, platform, updater }`.
+  `updater` has `getState`, `check`, `install`, and `onState`; those map to a
+  fixed set of IPC channels and nothing else. Context isolation is on, Node
+  integration is off, and the renderer is sandboxed.
 - Closing the last window stops the server child process before exiting.
+
+## Auto-updates
+
+- `electron/lib/update-controller.ts` wraps `electron-updater`
+  (`autoDownload = true`, `autoInstallOnAppQuit = true`), folds its events into
+  one serializable state, and broadcasts each change to the window.
+- In packaged builds `main.ts` checks 5 seconds after the window opens and every
+  6 hours. A newer GitHub release downloads in the background; Settings →
+  Updates shows progress and then a **Restart and install** button that calls
+  `quitAndInstall`.
+- IPC handlers only answer the main window's own `webContents`. Unpackaged
+  builds return `status: "unsupported"`, and the Settings panel falls back to the
+  `/api/updates` GitHub check.
+- Releases need the `latest.yml` asset written by `electron-builder` (publish
+  with `npm run electron:publish`, or upload `latest.yml` next to the installer).
+  Manual uploads must use the filename in `latest.yml`'s `path` field
+  (`LifeOS-Setup-<version>.exe`) or the updater will not find the artifact.
 
 ## Commands
 
@@ -52,11 +70,10 @@ your package manager skipped Electron's postinstall binary download.
 
 ## Known limits
 
-- `src/lib/git-commit.ts` shells out to `git`; inside a packaged app there is no
-  checkout, so the sidebar footer shows `unknown`. Harmless.
 - The shell binds `127.0.0.1` only — the local server is not reachable from
   other machines.
-- Update checking lives in the bundled server (`GET /api/updates` compares
-  `package.json` `version` with the latest GitHub release; Settings shows the
-  result and links to the release page). Downloading and installing the new
-  build automatically and code signing are not configured.
+- Auto-update works through `electron-updater`'s NSIS flow on Windows; macOS and
+  Linux targets are configured but unsigned/untested, and code signing is not
+  configured (SmartScreen warns on fresh installs).
+- The sidebar footer reads the version from `package.json`; no git commands run
+  at runtime anymore.

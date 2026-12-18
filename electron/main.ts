@@ -1,11 +1,36 @@
 import path from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
-import { app, BrowserWindow, dialog, Menu, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  shell,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+} from "electron";
+import { autoUpdater } from "electron-updater";
 import { resolveServerEntry } from "./lib/paths";
 import { findFreePort } from "./lib/ports";
 import { waitForServer } from "./lib/readiness";
 import { buildServerEnv, SERVER_HOST } from "./lib/server-env";
+import {
+  createUpdateController,
+  unsupportedUpdateState,
+  type DesktopUpdateState,
+  type UpdaterLike,
+  type UpdateController,
+} from "./lib/update-controller";
 import { classifyNavigation } from "./lib/url-policy";
+
+/** Delay before the first background update check after the window opens. */
+const UPDATE_CHECK_DELAY_MS = 5_000;
+
+/** How often a running desktop app asks GitHub for a newer release. */
+const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+const UPDATE_STATE_CHANNEL = "lifeos:update:state";
 
 interface RunningServer {
   origin: string;
@@ -15,6 +40,9 @@ interface RunningServer {
 let mainWindow: BrowserWindow | null = null;
 let runningServer: RunningServer | null = null;
 let shuttingDown = false;
+let updateController: UpdateController | null = null;
+let updateInitialTimer: NodeJS.Timeout | null = null;
+let updateInterval: NodeJS.Timeout | null = null;
 
 /** Spawns the bundled Next server on a free loopback port and waits for it. */
 async function startServer(): Promise<RunningServer> {
@@ -131,11 +159,91 @@ function createWindow(origin: string): BrowserWindow {
   return window;
 }
 
+/**
+ * Registers updater IPC. Only the app's own window may read or drive the
+ * updater; anything else gets an unsupported state and no controls.
+ */
+function registerUpdateIpc(): void {
+  const currentVersion = (): string => app.getVersion();
+
+  const isTrusted = (event: IpcMainEvent | IpcMainInvokeEvent): boolean =>
+    mainWindow !== null &&
+    !mainWindow.isDestroyed() &&
+    event.sender === mainWindow.webContents;
+
+  ipcMain.handle("lifeos:update:get-state", (event): DesktopUpdateState => {
+    if (!isTrusted(event) || !updateController) {
+      return unsupportedUpdateState(currentVersion());
+    }
+    return updateController.getState();
+  });
+
+  ipcMain.handle("lifeos:update:check", async (event): Promise<DesktopUpdateState> => {
+    if (!isTrusted(event) || !updateController) {
+      return unsupportedUpdateState(currentVersion());
+    }
+    return updateController.check();
+  });
+
+  ipcMain.on("lifeos:update:install", (event) => {
+    if (isTrusted(event)) {
+      updateController?.install();
+    }
+  });
+}
+
+/**
+ * Starts background update checks in packaged builds. The renderer never talks
+ * to electron-updater directly; it reads the broadcast state through the
+ * preload bridge.
+ */
+function setupUpdater(): void {
+  if (!app.isPackaged) {
+    return;
+  }
+
+  const controller = createUpdateController({
+    updater: autoUpdater as unknown as UpdaterLike,
+    currentVersion: app.getVersion(),
+    broadcast: (state) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(UPDATE_STATE_CHANNEL, state);
+      }
+    },
+  });
+  updateController = controller;
+
+  updateInitialTimer = setTimeout(() => {
+    void controller.check();
+  }, UPDATE_CHECK_DELAY_MS);
+  updateInitialTimer.unref();
+
+  updateInterval = setInterval(() => {
+    void controller.check();
+  }, UPDATE_CHECK_INTERVAL_MS);
+  updateInterval.unref();
+}
+
+function stopUpdater(): void {
+  if (updateInitialTimer) {
+    clearTimeout(updateInitialTimer);
+    updateInitialTimer = null;
+  }
+  if (updateInterval) {
+    clearInterval(updateInterval);
+    updateInterval = null;
+  }
+  updateController?.dispose();
+  updateController = null;
+}
+
 async function shutdown(exitCode = 0): Promise<void> {
   if (shuttingDown) {
     return;
   }
   shuttingDown = true;
+
+  stopUpdater();
 
   const server = runningServer;
   runningServer = null;
@@ -162,6 +270,7 @@ async function bootstrap(): Promise<void> {
 
   runningServer = await startServer();
   mainWindow = createWindow(runningServer.origin);
+  setupUpdater();
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -180,5 +289,8 @@ if (!app.requestSingleInstanceLock()) {
     void shutdown(0);
   });
 
-  void app.whenReady().then(bootstrap).catch(reportStartupFailure);
+  void app.whenReady().then(() => {
+    registerUpdateIpc();
+    return bootstrap();
+  }).catch(reportStartupFailure);
 }

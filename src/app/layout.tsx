@@ -5,9 +5,12 @@ import { Sidebar } from "@/components/Sidebar";
 import { UtilityBar } from "@/components/UtilityBar";
 import { WorkspaceSettingsProvider } from "@/components/WorkspaceSettingsProvider";
 import { DEFAULT_WORKSPACE_SETTINGS } from "@/lib/domain/settings";
-import { getCurrentBranch, getCurrentCommit } from "@/lib/git-commit";
+import { normalizeVersion } from "@/lib/domain/version";
 import { getWorkspaceSettings } from "@/lib/services/settings-service";
+import packageJson from "../../package.json";
 import "./globals.css";
+
+const APP_VERSION = normalizeVersion(packageJson.version) ?? packageJson.version;
 
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
@@ -63,8 +66,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <Sidebar
               hiddenFeatures={hiddenFeatures}
               featureOrder={featureOrder}
-              branch={getCurrentBranch()}
-              commit={getCurrentCommit()}
+              version={APP_VERSION}
             />
             <main id="main-content" className="app-main" tabIndex={-1}>
               <UtilityBar />
