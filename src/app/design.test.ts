@@ -213,6 +213,15 @@ describe("calendar agenda + sticky note cards", () => {
     expect(css).toMatch(/\.calendar-entry--done \{[\s\S]*?text-decoration: line-through;/);
   });
 
+  it("wraps long agenda chip text inside the card instead of overflowing", () => {
+    expect(css).toMatch(
+      /\.calendar-agenda__chips \{\n  display: inline-flex;\n  flex-wrap: wrap;[\s\S]*?min-width: 0;\n  max-width: 100%;\n\}/,
+    );
+    expect(css).toMatch(
+      /\.calendar-agenda \.role-chip \{\n  display: inline-block;\n  max-width: 100%;[\s\S]*?overflow-wrap: anywhere;/,
+    );
+  });
+
   it("lifts sticky notes on hover like the other cards", () => {
     expect(css).toContain(
       ".person-card:hover,\n.person-card:focus-within,\n.sticky-note:hover {\n  box-shadow: var(--shadow-hard-lg);\n  transform: translate(-2px, -2px);\n}",

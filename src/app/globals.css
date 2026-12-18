@@ -2183,9 +2183,12 @@ ul {
 
 .calendar-agenda__chips {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Calendar */
@@ -4003,13 +4006,20 @@ ul {
   vertical-align: 1px;
 }
 
-.calendar-agenda .role-chip--delegated {
+.calendar-agenda .role-chip {
+  display: inline-block;
   max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.calendar-agenda .role-chip--delegated {
   border-color: var(--accent-strong);
   background: var(--accent-soft);
   color: var(--accent-strong);
   font-weight: 680;
-  overflow-wrap: anywhere;
 }
 
 .calendar-agenda {
